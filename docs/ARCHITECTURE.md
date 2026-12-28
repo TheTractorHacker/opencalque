@@ -1297,7 +1297,7 @@ A scripted run needs no care from whoever is at the computer: its window is off 
 | Assistant calls the provider directly from the app, with the user's key | No server needed for a local app; the provider seam leaves room for a server-side one | The hosted version: keys must stay on a server |
 | Assets inside the JSON file, as base64 | One self-contained file, still plain JSON | Files get large: move to a zip container holding the JSON and the binaries |
 | MIT licence | Confirmed by the owner for 1.0 (October 2026) | — |
-| Installers stay unsigned | The owner's choice for 1.0: no certificate is bought. macOS gets an ad hoc signature so that Apple-silicon Macs open it; Windows shows SmartScreen's "More info" step. Windows and Linux update themselves all the same; macOS is only told of a new version | Updates that install themselves on macOS are wanted (Squirrel.Mac replaces only a signed app) |
+| Installers stay unsigned | The owner's choice for 1.0: no certificate is bought. macOS gets an ad hoc signature so that Apple-silicon Macs open it; Windows shows SmartScreen's "More info" step. HomeOS Planner neither updates itself nor checks for a new version on any system (§5, "No updates, no reports") | Updates that install themselves on macOS are wanted (Squirrel.Mac replaces only a signed app) |
 | Interface tests with Playwright against the production web build | Real clicks and keys on the code people run, CSP included; the desktop shell adds only dialogs | — |
 | Fuses flipped in `after-pack.cjs`, not with `electronFuses` | electron-builder flips `electronFuses` after the `afterPack` hook, which would invalidate the ad hoc macOS signature made there | electron-builder changes that order |
 
