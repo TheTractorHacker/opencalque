@@ -56,7 +56,7 @@ describe('Markdown as answers are written', () => {
       { type: 'link', href: 'https://opencalque.com', children: [{ type: 'text', text: 'https://opencalque.com' }] },
       { type: 'text', text: '.' },
     ])
-    expect(inlines('![Picture 1 taken in the app](https://opencalque.com/api/feedback/files/a/picture-1.png)')).toEqual([{ type: 'picture', href: 'https://opencalque.com/api/feedback/files/a/picture-1.png' }])
+    expect(inlines('![Picture 1 taken in the app](https://example.com/files/a/picture-1.png)')).toEqual([{ type: 'picture', href: 'https://example.com/files/a/picture-1.png' }])
   })
 
   it('leaves underscores inside words alone', () => {

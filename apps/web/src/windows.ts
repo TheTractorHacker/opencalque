@@ -19,12 +19,6 @@ interface Windows {
   /** Whether the HomeOS planner window is open (`homeos/HomeosWindow.tsx`). */
   homeosOpen: boolean
   aboutOpen: boolean
-  /** Whether the Feedback window is open (`Feedback.tsx`): a new report, and those sent from here with their answers. */
-  feedbackOpen: boolean
-  /** The report sent from here that it shows, with its answers; null for a new report. */
-  feedbackReport: number | null
-  /** What a new report starts with, written by an expert that met a limit of the app (`ReportCard`); taken by the window as it opens. */
-  feedbackDraft: { kind: 'bug' | 'idea'; title: string; description: string } | null
   /** Whether the object library is open. */
   warehouse: 'components' | null
   /** What is asked before it is done (`ask`), while its window is open. */
@@ -53,7 +47,7 @@ export interface Question {
   cancel?: () => void
 }
 
-const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, homeosOpen: false, aboutOpen: false, feedbackOpen: false, feedbackReport: null, feedbackDraft: null, warehouse: null, question: null, sendToPage: false, toast: null, browsing: null }
+const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, homeosOpen: false, aboutOpen: false, warehouse: null, question: null, sendToPage: false, toast: null, browsing: null }
 
 export const useWindows = create<Windows>(() => CLOSED)
 

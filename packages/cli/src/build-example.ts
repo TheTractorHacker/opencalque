@@ -27,7 +27,7 @@ const room = (name: string, x: number, y: number, material?: string) => add({ ty
 const material = (id: string, name: string, fill: string, kind: string): Op => ({ op: 'add_material', material: { id, name, fill, pattern: { kind } } })
 
 doc = applyOps(doc, [
-  { op: 'set_document', info: { address: '12 rue des Lilas\n75020 Paris', author: 'OpenCalque' } },
+  { op: 'set_document', info: { address: '12 rue des Lilas\n75020 Paris', author: 'HomeOS Planner' } },
   // The floors, of materials as the editor ships them (apps/web/src/materials.ts).
   material('oak-parquet', 'Oak parquet', '#dcc095', 'Planks'),
   material('herringbone-parquet', 'Herringbone parquet', '#d9b98a', 'Herringbone'),
@@ -158,7 +158,7 @@ function house(): Document {
     material('hexagonal-tiles', 'Hexagonal tiles', '#e6e9ec', 'Hexagons'),
   ])
   h.apply([
-    { op: 'set_document', info: { author: 'OpenCalque' } },
+    { op: 'set_document', info: { author: 'HomeOS Planner' } },
     add({ type: 'paper', name: 'Ground floor', x: -6500, y: -5500, width: 29700, height: 21000, scale: 100, titleBlock: { date: '{date}', number: '{page-number} / {pages}' } }),
     // The outside walls, then the partitions: the bedrooms along the north, a corridor from the
     // front door, the living room and the study along the garden.
@@ -251,7 +251,7 @@ function office(): Document {
     material('oak-parquet', 'Oak parquet', '#dcc095', 'Planks'),
   ])
   o.apply([
-    { op: 'set_document', info: { author: 'OpenCalque' } },
+    { op: 'set_document', info: { author: 'HomeOS Planner' } },
     add({ type: 'paper', name: 'Second floor', x: -5500, y: -5000, width: 29700, height: 21000, scale: 100, titleBlock: { date: '{date}', number: '{page-number} / {pages}' } }),
     o.wall(0, 0, 16000, 0, 300),
     o.wall(16000, 0, 16000, 10000, 300),

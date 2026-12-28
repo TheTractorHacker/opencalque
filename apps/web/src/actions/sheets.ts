@@ -37,7 +37,7 @@ export function tradeSheetWords(trade: string): TradeSheetWords {
     remarks: t('Mounting heights and remarks'),
     elevation: t('Elevation'),
     plan: t('Plan'),
-    mention: t('Indicative plan made with OpenCalque, to be checked by the installer.'),
+    mention: t('Indicative plan made with HomeOS Planner, to be checked by the installer.'),
     labels: allTableLabels(),
     language: language(),
     // The layers each trade's objects go on: those the experts put them on.

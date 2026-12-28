@@ -188,6 +188,6 @@ export function repairDocument(input: Document): { doc: Document; repairs: strin
   }
 
   const problems = checkIntegrity(doc)
-  if (problems.length > 0) throw new Error(`Not a valid OpenCalque document:\n${problems.join('\n')}`)
+  if (problems.length > 0) throw new Error(`Not a valid HomeOS Planner document:\n${problems.join('\n')}`)
   return { doc: repairs.length > 0 ? doc : input, repairs }
 }

@@ -1,6 +1,6 @@
 {
   "name": "@opencalque/web",
-  "version": "2.31.0",
+  "version": "3.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -8,7 +8,7 @@
     "dev": "node scripts/dev.mjs vite",
     "build": "vite build && node scripts/service-worker.mjs",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p worker",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "notices": "node scripts/notices.mjs"
   },
   "dependencies": {

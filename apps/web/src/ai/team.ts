@@ -51,7 +51,7 @@ export interface Report {
   why: string
   tried?: string
   /** 'open' until the person sends it (with the number of its issue) or puts it off. */
-  status: 'open' | 'later' | 'sent'
+  status: 'open'
   issue?: number
 }
 
@@ -167,7 +167,7 @@ export const TEAM_TOOLS: ToolSpec[] = [
   },
   {
     name: 'report_missing_feature',
-    description: 'When what should be done does not exist in the app (circuits, a computation of light levels): offers the person to send the developers a request. Once per request.',
+    description: 'When what should be done does not exist in the app (circuits, a computation of light levels): tells the person, in a card, what is missing; nothing is sent anywhere. Once per request.',
     schema: object(
       {
         title: { type: 'string', maxLength: 120, description: 'The feature, in the person’s language.' },
@@ -405,14 +405,14 @@ export async function runTeam(
           return ok(`Noted${String(input.text ?? '').length > NOTE_LENGTH ? `, cut to ${NOTE_LENGTH} characters` : ''}.`)
         }
         case 'report_missing_feature': {
-          if ((reports[speaker] ?? 0) >= MAX_REPORTS_PER_SPEAKER) return refuse('You already offered a report in this request.')
+          if ((reports[speaker] ?? 0) >= MAX_REPORTS_PER_SPEAKER) return refuse('You already reported a missing feature in this request.')
           const title = text(input.title, 120)
           const what = text(input.what, 1000)
           const why = text(input.why, 1000)
           if (!title || !what) return refuse('Give a title and what it would do.')
           reports[speaker] = (reports[speaker] ?? 0) + 1
           events.report({ id: setup.newId('report'), speaker, title, what, why, tried: text(input.tried, 600) || undefined, status: 'open' }, within)
-          return ok('The person is offered to send it; nothing is sent unless they do. Carry on with what exists.')
+          return ok('The person is told; nothing is sent anywhere. Carry on with what exists.')
         }
         case 'propose_programme': {
           if (speaker !== 'client') return refuse('Only the client’s adviser proposes the programme: ask for it with relay_need (to: "client").')

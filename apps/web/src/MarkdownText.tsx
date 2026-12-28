@@ -4,7 +4,7 @@ import { blocks, inlines, type Block, type Inline } from './markdown'
 
 /**
  * Markdown drawn as elements (`markdown.ts`): nothing in it is read as HTML. `link` lets a caller
- * draw some links or pictures its own way (the Feedback window shows the files of a report); it
+ * draw some links or pictures its own way; it
  * returns undefined for those it leaves to the default.
  */
 export function Markdown({ text, link, words }: { text: string; link?: (part: Extract<Inline, { type: 'link' | 'picture' }>, key: number) => ReactNode | undefined; words?: (text: string, key: number) => ReactNode }) {

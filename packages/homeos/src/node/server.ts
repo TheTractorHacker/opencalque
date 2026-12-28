@@ -131,7 +131,7 @@ export function checkContent(name: string, content: Buffer): void {
   // `.opencad` is what a drawing was saved as before the app was renamed.
   if (!name.endsWith('.opencalque') && !name.endsWith('.opencad')) return
   const drawing = isPlain(json) && (json.format === 'opencalque' || json.format === 'opencad') && Number.isInteger(json.version) && (json.version as number) >= 1 && isPlain(json.nodes)
-  if (!drawing) throw new Error('The file is not an OpenCalque drawing (format, version and nodes).')
+  if (!drawing) throw new Error('The file is not an HomeOS Planner drawing (format, version and nodes).')
 }
 
 function hashPassword(password: string, salt: string, n: number): Promise<Buffer> {

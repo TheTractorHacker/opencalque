@@ -3,7 +3,7 @@ import { ObjectText, readable, withObjects } from './objectText'
 import { createPortal } from 'react-dom'
 import { ArrowRight, Brain, Bug, Check, ChevronDown, ChevronRight, Circle, CircleDot, History, UserPlus, Wrench } from 'lucide-react'
 import { sendMessage, useChat, type ChatEntry } from '../ai/chat'
-import { setReport, useBoard, writeTo } from '../ai/board'
+import { useBoard, writeTo } from '../ai/board'
 import { speakerOf, SPEAKERS, type SpeakerId } from '../ai/experts'
 import { speakerOfProposal, useReview } from '../ai/review'
 import type { PlanStep } from '../ai/team'
@@ -103,39 +103,11 @@ export function PlanList({ steps }: { steps: PlanStep[] }) {
   )
 }
 
-/** Writes what an expert could not do as a report for the Feedback window, for the person to read and send (spec §12). */
-function reportText(report: { title: string; what: string; why: string; tried?: string; speaker: SpeakerId }): string {
-  const lines = [report.what, '', `${t('Why it is needed')}: ${report.why}`]
-  if (report.tried) lines.push('', `${t('What was tried')}: ${report.tried}`)
-  lines.push('', t('Found by an expert of the Assistant: {expert}.', { expert: t(speakerOf(report.speaker).name) }))
-  return lines.join('\n')
-}
-
-/** Something the app cannot do yet, that an expert met: the person can send it to the developers, through Feedback, or put it off. */
+/** Something the app cannot do yet, that an expert met: said to the person, and nothing is sent anywhere. */
 export function ReportCard({ id }: { id: string }) {
   const report = useBoard((s) => s.reports[id])
   const style = useWho(report?.speaker ?? 'assistant')
   if (!report) return null
-  if (report.status !== 'open') {
-    return (
-      <div className="proposal-line report-line" style={style}>
-        <Bug size={12} aria-hidden />
-        <span className="proposal-line-title" title={report.title}>
-          {report.title}
-        </span>
-        <span className="proposal-line-state">{report.status === 'sent' ? t('reported') : t('not reported')}</span>
-        {report.status === 'later' && (
-          <button type="button" className="text-button" onClick={() => setReport(id, { status: 'open' })}>
-            {t('Report')}
-          </button>
-        )}
-      </div>
-    )
-  }
-  const prepare = () => {
-    useWindows.setState({ feedbackOpen: true, feedbackReport: null, feedbackDraft: { kind: 'idea', title: report.title, description: reportText(report) } })
-    setReport(id, { status: 'sent' })
-  }
   return (
     <div className="report-card" style={style}>
       <div className="proposal-head">
@@ -147,15 +119,6 @@ export function ReportCard({ id }: { id: string }) {
       <div className="proposal-title">{report.title}</div>
       <p className="report-what">{report.what}</p>
       <p className="report-why faint">{report.why}</p>
-      <div className="proposal-actions">
-        <span className="proposal-gap" />
-        <button type="button" className="pill" onClick={() => setReport(id, { status: 'later' })}>
-          {t('Not now')}
-        </button>
-        <button type="button" className="pill active" onClick={prepare} title={t('Opens Feedback with the report written, for you to read before sending it')}>
-          {t('Prepare the report')}
-        </button>
-      </div>
     </div>
   )
 }

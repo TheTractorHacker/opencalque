@@ -1,5 +1,5 @@
 /*
- * Text selected on the page, outside any field: a reply of the assistant, a message in Feedback, a
+ * Text selected on the page, outside any field: a reply of the assistant, a
  * line of a window. Copy copies it, as anywhere else, rather than what is selected in the drawing.
  */
 

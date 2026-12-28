@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronRight, Download, RotateCw, TriangleAlert } from 'lucide-react'
+import { Check, ChevronRight, TriangleAlert } from 'lucide-react'
 import { allCommands, execute, executeById, formatKey, keysOf, useCommands, type Command } from './commands'
 import { msg, t, tn } from './i18n'
 import { autosaves } from './autosave'
 import { usePrefs } from './prefs'
 import { apply, isDirty, useStore } from './store'
 import { EditableText } from './ui'
-import { useUpdate } from './updates'
 import { Logo } from './Welcome'
 import { useWindows } from './windows'
 import { SNAP_COMMANDS, SnapList } from './SnapMenu'
@@ -47,30 +46,8 @@ export const MENUS: [string, (string | null | Submenu)[]][] = [
   // Connect tool, used now and then, is in the Object menu and the right-click menu of a switch or
   // a light rather than in the toolbar.
   [msg('HomeOS'), ['homeos.open', null, 'homeos.layers']],
-  [msg('Preferences'), ['prefs.open', null, 'palette.open', null, 'help.welcome', 'help.feedback', 'app.checkUpdate']],
+  [msg('Preferences'), ['prefs.open', null, 'palette.open', null, 'help.welcome']],
 ]
-
-/** A newer version of the desktop app, once there is something to do about it: restart into it, or fetch it from its page. */
-function UpdateNote() {
-  const update = useUpdate()
-  if (update.status === 'ready') {
-    return (
-      <button className="menubar-item menubar-update" title={t('Version {version} is ready. It will be installed when OpenCalque closes.', { version: update.version })} onClick={() => executeById('app.installUpdate')}>
-        <RotateCw size={13} />
-        {t('Restart to update')}
-      </button>
-    )
-  }
-  if (update.status === 'available') {
-    return (
-      <button className="menubar-item menubar-update" title={t('Download the new version')} onClick={() => executeById('app.downloadUpdate')}>
-        <Download size={13} />
-        {t('Version {version} is out', { version: update.version })}
-      </button>
-    )
-  }
-  return null
-}
 
 /**
  * Heights that look typed in the wrong unit (`checkScale`), said at the end of the menu bar whatever
@@ -137,7 +114,7 @@ export function MenuBar() {
     <header className="menubar" ref={bar}>
       <strong className="menubar-brand">
         <Logo size={16} />
-        OpenCalque
+        HomeOS Planner
       </strong>
       {/* On macOS the menus are in the system's menu bar, About in the app's menu there (`nativeMenu.ts`). */}
       {!platform.nativeMenu && MENUS.map(([title, entries]) => (
@@ -201,7 +178,6 @@ export function MenuBar() {
         {!dirty && autosaves(file) && <span className="faint menubar-saved">{t('Saved')}</span>}
       </div>
       <ProblemsNote />
-      <UpdateNote />
     </header>
   )
 }

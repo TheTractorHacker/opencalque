@@ -728,7 +728,7 @@ export function pdfFromDraft(draft: PdfDraft, options: Pick<PdfOptions, 'picture
       const item = outlineRoot + 1 + i
       return `<< /Title ${pdfText(title)} /Parent ${outlineRoot} 0 R${i > 0 ? ` /Prev ${item - 1} 0 R` : ''}${i < pages.length - 1 ? ` /Next ${item + 1} 0 R` : ''} /Dest [${firstPage + i * 2} 0 R /Fit] >>`
     }),
-    `<< /Title ${pdfText(draft.info.title)}${draft.info.author ? ` /Author ${pdfText(draft.info.author)}` : ''} /Creator (OpenCalque) /Producer (OpenCalque) >>`,
+    `<< /Title ${pdfText(draft.info.title)}${draft.info.author ? ` /Author ${pdfText(draft.info.author)}` : ''} /Creator (HomeOS Planner) /Producer (HomeOS Planner) >>`,
   ]
 
   const chunks: (string | Uint8Array)[] = []

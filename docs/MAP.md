@@ -44,7 +44,7 @@ Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `
 | Properties | `panels/properties/Properties.tsx`, one file per kind of section (`walls.tsx`, `paper.tsx`, `modifiers.tsx`, `building.tsx` (levels), `viewpoint.tsx`, `sun.tsx`, `tables.tsx`…); the rows `FieldRow.tsx` |
 | Fields tied by a calculation (a stair's): what a field changes outlined and said, what is said beside a heading (`Aside`), a number marked as not right (`Warned`) | `LinkedRow` in `panels/properties/FieldRow.tsx`; which, in the kind's data (`LinkedDef`) |
 | The ⓘ beside Selection, for a stair: what its sizes measure, drawn | `panels/properties/stairMeasures.tsx` |
-| Assistant | `panels/AssistantPanel.tsx`; the loop `ai/agent.ts`; its replies drawn as Markdown by `MarkdownText.tsx` (`markdown.ts` reads it), as the Feedback window's answers |
+| Assistant | `panels/AssistantPanel.tsx`; the loop `ai/agent.ts`; its replies drawn as Markdown by `MarkdownText.tsx` (`markdown.ts` reads it) |
 | The Assistant's proposal cards: summary, problems, Preview / Adjust / Decline / Approve, Undo | `panels/ProposalCard.tsx`; their states and actions `ai/review.ts`; what a proposal holds `ai/proposals.ts`; the draft `ai/draft.ts` |
 | A proposal previewed on the plan, its banner; the Assistant's cursor (in its rose), its label, the marker at the edge | `canvas/AssistantLayer.tsx`, painted by `canvas/assistantPaint.ts`; where the cursor goes `ai/work.ts` |
 | "Added by the Assistant" at the bottom of Properties | `panels/properties/origin.tsx`; clearing it in Drawing settings `DrawingSettingsWindow.tsx` (`AssistantHistory`) |

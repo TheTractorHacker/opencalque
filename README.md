@@ -1,5 +1,7 @@
 <h1 align="center">OpenCalque</h1>
 
+> This repository is **HomeOS Planner**, a fork of OpenCalque (MIT) that installs beside it as its own app. It checks for no updates and sends no reports. What follows is largely upstream's description.
+
 <p align="center">
   <strong>Open-source 2D architectural editor.</strong><br>
   Floor plans and layouts with a Figma-like interface, a local CLI, and a plain JSON format made for scripts and AI agents. Free, and yours to run.
@@ -46,7 +48,7 @@ Claude or ChatGPT can already sketch a plan from a description. Why another app?
 - **macOS**: open the app once, then go to System Settings → Privacy & Security, where an "Open Anyway" button for OpenCalque appears; on macOS 14 and earlier, right-click the app and choose Open.
 - **Linux**: make the AppImage executable (`chmod +x OpenCalque-*.AppImage`). AppImages need FUSE 2 (`sudo apt install libfuse2t64` on recent Ubuntu). If the app closes at once on Ubuntu 24.04 or later, start it with `--no-sandbox`.
 
-The Windows setup and the AppImage update themselves. The macOS and Linux builds come from the same workflow as the Windows one but have not been tried on a real Mac or Linux machine by the maintainers: reports are welcome.
+The macOS and Linux builds come from the same workflow as the Windows one but have not been tried on a real Mac or Linux machine by the maintainers: reports are welcome.
 
 </details>
 

@@ -56,7 +56,7 @@ export function menuTemplate(bar: unknown, run: Run): MenuItemConstructorOptions
   const menus = Array.isArray(given.menus) ? given.menus.slice(0, MAX_MENUS) : []
   return [
     // macOS names this one after the app, whatever its label.
-    { label: 'OpenCalque', submenu: items(given.app, run, 1) },
+    { label: 'HomeOS Planner', submenu: items(given.app, run, 1) },
     ...menus.flatMap((menu): MenuItemConstructorOptions[] => {
       const label = text(menu?.label)
       if (!label) return []

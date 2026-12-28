@@ -16,9 +16,9 @@ import { DRAWING_TOOLS, drawingGuide, nodeTypes, nodeTypeSchema, type Registry, 
  */
 
 /** Where the desktop app says how to reach it while it lets agents in. */
-export const BRIDGE_FILE = process.env.OPENCALQUE_BRIDGE_FILE ?? join(homedir(), '.opencalque', 'bridge.json')
+export const BRIDGE_FILE = process.env.OPENCALQUE_BRIDGE_FILE ?? join(homedir(), '.homeos-planner', 'bridge.json')
 
-const INSTRUCTIONS = `Tools to read and edit OpenCalque drawings: 2D architectural plans stored as JSON, in millimetres. Call read_guide once before your first edit: it explains the format and the operations. Then describe_drawing to see what is there, apply_operations to change it, and check_drawing, measure_drawing and view_drawing to see how it came out.`
+const INSTRUCTIONS = `Tools to read and edit HomeOS Planner drawings: 2D architectural plans stored as JSON, in millimetres. Call read_guide once before your first edit: it explains the format and the operations. Then describe_drawing to see what is there, apply_operations to change it, and check_drawing, measure_drawing and view_drawing to see how it came out.`
 
 export const schema = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false })
 
@@ -45,7 +45,7 @@ export interface Backend {
 
 /** The drawing open in the desktop app, reached through what it wrote in `BRIDGE_FILE`. */
 export function liveBackend(bridgeFile = BRIDGE_FILE): Backend {
-  const closed = text('The desktop app is not letting agents in. Open OpenCalque and turn on Preferences › AI › "Let agents on this computer work on the open drawing".', true)
+  const closed = text('The desktop app is not letting agents in. Open HomeOS Planner and turn on Preferences › AI › "Let agents on this computer work on the open drawing".', true)
   return {
     tools: DRAWING_TOOLS,
     call: async (name, input) => {
@@ -69,7 +69,7 @@ export function liveBackend(bridgeFile = BRIDGE_FILE): Backend {
 
 /** The MCP server over `backend`, to connect to a transport. */
 export function mcpServer(backend: Backend, registry: Registry, version: string): Server {
-  const server = new Server({ name: 'opencalque', version }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS })
+  const server = new Server({ name: 'homeos-planner', version }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS })
   const tools = [READ_GUIDE, ...backend.tools]
   server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: tools.map(({ name, description, schema }) => ({ name, description, inputSchema: schema as { type: 'object' } })),

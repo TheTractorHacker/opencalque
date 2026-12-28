@@ -1,7 +1,7 @@
 /**
- * Markdown, as far as the answers the app shows use it: the replies to a report (Feedback) and
+ * Markdown, as far as the answers the app shows use it:
  * what the Assistant's model writes. Read into blocks and inline parts, which `Markdown` (`MarkdownText.tsx`) draws
- * as elements, never as HTML. Nothing here touches the DOM, so the site's worker can import it.
+ * as elements, never as HTML. Nothing here touches the DOM.
  */
 
 export type Inline =

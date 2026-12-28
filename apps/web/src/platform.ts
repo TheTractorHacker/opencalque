@@ -1,7 +1,5 @@
 import type { EnergyPlusLink, HomeAssistantLink } from './platformHomeos'
-import type { UpdateState } from './updateState'
 
-export type { UpdateState }
 export type * from './platformHomeos'
 
 /**
@@ -80,18 +78,12 @@ export interface Platform {
   onOpenFile?(listener: (file: OpenedFile) => void): void
   /** Desktop only: shows the folder where drawings are copied before the app first writes over them. */
   showBackups?(): void
-  /** Desktop only: looks for a newer version of the app; what is found comes to `onUpdate`. */
-  checkForUpdate?(): void
-  /** Desktop only: hears what is known of a newer version, at once and then on every change. */
-  onUpdate?(listener: (state: UpdateState) => void): void
   /**
    * Desktop only: asked when the window is closed with unsaved changes, the listener says whether it
    * may close, once the user has answered in the app's own window (`confirmDiscard`). Until a page
    * listens, or when it does not answer at once, the desktop app asks in a dialog of the system's.
    */
   onCloseRequest?(listener: () => Promise<boolean>): void
-  /** Desktop only: closes the app, asking first about unsaved changes, installs the downloaded version and starts it. */
-  installUpdate?(): void
   setDirty(dirty: boolean): void
   /** Desktop, development builds only: appends to a log in the app's logs folder (`snap.log`, what moved objects lined up with; `assistant.log`, what the Assistant does in the background, `ai/trace.ts`). */
   log?(name: 'snap' | 'assistant', text: string): void
@@ -167,8 +159,8 @@ export interface BridgeResult {
 export interface AgentBridge {
   /** Opens or closes it. */
   set(on: boolean): void
-  /** What an agent runs to come in: the app itself as an MCP server, or on macOS the npm package's (`node`: it needs Node.js). */
-  command(): Promise<{ command: string; args: string[]; node?: boolean }>
+  /** What an agent runs to come in: the app itself as an MCP server. */
+  command(): Promise<{ command: string; args: string[] }>
   /** Hears what agents ask for and answers. */
   onCall(listener: (name: string, input: unknown) => Promise<BridgeResult>): void
 }
@@ -202,8 +194,8 @@ function pickFile(extensions: string[]): Promise<File | null> {
 
 /** What files are saved as, by extension: the save dialog shows it, and adds the extension to a name typed without one. */
 const SAVED_TYPES: Record<string, { description: string; mime: string }> = {
-  opencalque: { description: 'OpenCalque', mime: 'application/json' },
-  opencad: { description: 'OpenCalque', mime: 'application/json' },
+  opencalque: { description: 'HomeOS Planner', mime: 'application/json' },
+  opencad: { description: 'HomeOS Planner', mime: 'application/json' },
   json: { description: 'JSON', mime: 'application/json' },
   pdf: { description: 'PDF', mime: 'application/pdf' },
   svg: { description: 'SVG', mime: 'image/svg+xml' },

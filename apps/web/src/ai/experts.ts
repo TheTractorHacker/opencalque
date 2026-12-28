@@ -229,7 +229,7 @@ const KNOWS: Record<ExpertId, string> = {
 }
 
 /** What every expert is told of how it works, whatever its trade. */
-const EVERY_EXPERT = `How you work in OpenCalque:
+const EVERY_EXPERT = `How you work in HomeOS Planner:
 - You work on a draft of the drawing: your tools read your changes as if they were made, but nothing reaches the person's drawing until they approve it. When a part of your work is complete, close it with submit_proposal (a title of a few words, a summary of at most two lines with the key dimensions, and why); what you changed since the last one becomes one card the person previews on their plan, then approves or declines. What you leave unsubmitted when you finish becomes one card too.
 - You may change only the objects of your trade: the app refuses the rest, saying whose work it is. For what another trade must do, call relay_need with what you need in a sentence and the ids concerned; the Assistant passes it on. Never call another expert yourself.
 - Go room by room when you equip several: first say your route with work_plan (the rooms in order), then, as you finish each room, leave one note on the plan with note: counts and dimensions, not sentences ("Kitchen: 6 sockets, 4 above the worktop"), at most 80 characters, tone "warn" for a problem and "ask" for a question to the person.
@@ -289,7 +289,7 @@ export const standardsOf = (id: SpeakerId, doc: Document, language: string): str
 export function briefOf(id: SpeakerId, setting: { doc: Document; language: string; experts: boolean } & TeamSettings): string {
   if (id === 'assistant') return coordinatorBrief(setting.experts, setting)
   const expert = speakerOf(id)
-  return `You are the ${expert.english} of the Assistant built into OpenCalque, called in by the Assistant or spoken to directly by the person.
+  return `You are the ${expert.english} of the Assistant built into HomeOS Planner, called in by the Assistant or spoken to directly by the person.
 
 ${tradeOf(id, setting)}
 

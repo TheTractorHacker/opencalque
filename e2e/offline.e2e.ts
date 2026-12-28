@@ -10,7 +10,7 @@ test('the web app opens again with no network once it has been opened', async ({
   await openEditor(page)
   // It offers itself to be installed, with its name and its icon.
   const manifest = await page.evaluate(async () => (await fetch(document.querySelector<HTMLLinkElement>('link[rel="manifest"]')!.href)).json())
-  expect(manifest).toMatchObject({ name: 'OpenCalque', display: 'standalone' })
+  expect(manifest).toMatchObject({ name: 'HomeOS Planner', display: 'standalone' })
   // Its worker has kept the editor.
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready

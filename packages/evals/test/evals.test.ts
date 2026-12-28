@@ -219,7 +219,7 @@ describe('a run on Claude', () => {
       expect(graded.usage).toEqual({ requests: 2, input: 200, cacheRead: 100, cacheWrite: 50, output: 30 })
       expect(run.reply).toMatch(/door/)
       expect(bodies[0].tools.map((t) => t.name)).toContain('apply_operations')
-      expect(bodies[0].system).toMatch(/drawing assistant built into OpenCalque/)
+      expect(bodies[0].system).toMatch(/drawing assistant built into HomeOS Planner/)
     } finally {
       process.env.ANTHROPIC_BASE_URL = saved.url
       process.env.ANTHROPIC_API_KEY = saved.key

@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, safeStorage, session, shell, type WebContents } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { appendFile, copyFile, mkdir, readdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { agentCommand, startBridge, type Bridge } from './bridge'
@@ -9,7 +9,6 @@ import { createHomeAssistant } from './homeAssistant'
 import { FIELD_EDITS, FIRST_MENUS, menuTemplate } from './menu'
 import { proxyConfig } from './proxy'
 import { withExtension } from './savePath'
-import { checkForUpdate, installOnClose, installUpdate, keptOpen, listen } from './updates'
 
 // Under test, on a computer someone is working at: the window is shown, so that the page runs as it
 // does for a person, but off the screen, out of the taskbar and without taking the focus. Windows
@@ -22,12 +21,7 @@ const askOnClose = !inBackground || process.env.OPENCALQUE_ASK_ON_CLOSE === '1'
 
 // Started by an agent (mcp.ts): no window, and a profile of its own, to leave the running app's alone.
 const servingAgents = process.argv.includes('--mcp')
-if (servingAgents) app.setPath('userData', join(app.getPath('temp'), 'opencalque-mcp'))
-
-// Settings made while the project was called OpenCAD (preferences, shortcuts, conversations) are
-// carried over the first time the renamed app starts.
-const former = join(app.getPath('appData'), '@opencad', 'desktop')
-if (!servingAgents && !existsSync(app.getPath('userData')) && existsSync(former)) cpSync(former, app.getPath('userData'), { recursive: true })
+if (servingAgents) app.setPath('userData', join(app.getPath('temp'), 'homeos-planner-mcp'))
 
 // Files the user chose in a dialog or launched the app with. The window may only write to these.
 const granted = new Set<string>()
@@ -38,7 +32,7 @@ let labels = {
   discard: 'Discard changes',
   cancel: 'Cancel',
   connect: 'Let the assistant connect to {origin}?',
-  connectDetail: 'OpenCalque reaches an AI service only at an address set in Preferences. Allow it if you entered this address yourself.',
+  connectDetail: 'HomeOS Planner reaches an AI service only at an address set in Preferences. Allow it if you entered this address yourself.',
   allow: 'Allow',
   deny: 'Do not allow',
   connectHome: 'Send the Home Assistant token to {url}?',
@@ -101,10 +95,10 @@ function askInDialog(win: BrowserWindow): void {
   closeAnswered(win, choice === 0)
 }
 
-/** Closes the window once that was agreed to; otherwise it stays, and an update waiting for it to close waits for the app to close later. */
+/** Closes the window once that was agreed to; otherwise it stays. */
 function closeAnswered(win: BrowserWindow, close: boolean): void {
   if (win.isDestroyed()) return
-  if (!close) return keptOpen()
+  if (!close) return
   leaving.add(win.webContents)
   win.close()
 }
@@ -462,7 +456,7 @@ function createWindow(): void {
     height: 900,
     minWidth: 900,
     minHeight: 600,
-    title: 'OpenCalque',
+    title: 'HomeOS Planner',
     backgroundColor: dark ? '#1e1e1e' : '#ffffff',
     webPreferences: { preload: join(__dirname, '../preload/index.js'), contextIsolation: true, sandbox: true },
     ...(inBackground ? { show: false, x: -10000, y: -10000, skipTaskbar: true } : {}),
@@ -518,18 +512,9 @@ app.whenReady().then(() => {
   // they are in the window, and the system's menu is taken away.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate(FIRST_MENUS) : null)
 
-  // A report of a bug or an idea may take a picture or a recording of part of the app
-  // (feedback/capture.ts, through getDisplayMedia). What is given is only the window's own page,
-  // without asking: never the screen or another window, which nothing in the app needs.
-  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
-    const page = request.frame?.top
-    const ours = page && BrowserWindow.getAllWindows().some(({ webContents: { mainFrame } }) => mainFrame.processId === page.processId && mainFrame.routingId === page.routingId)
-    callback(ours && !request.audioRequested ? { video: page } : null)
-  })
-
   ipcMain.handle('file:open', async (event, extensions: string[]) => {
     const win = BrowserWindow.fromWebContents(event.sender)!
-    const result = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'OpenCalque', extensions }] })
+    const result = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'HomeOS Planner', extensions }] })
     return result.canceled ? null : read(result.filePaths[0])
   })
 
@@ -544,11 +529,11 @@ app.whenReady().then(() => {
     let path = token
     if (!path || !granted.has(path)) {
       const win = BrowserWindow.fromWebContents(event.sender)!
-      // A filter of the file's type: the dialog shows it ("OpenCalque (*.opencalque)"), and on Windows
+      // A filter of the file's type: the dialog shows it ("HomeOS Planner (*.opencalque)"), and on Windows
       // and macOS adds the extension to a name typed without one. GTK's (Linux) does neither that nor,
       // unless told, ask before replacing a file.
       const extension = extname(suggestedName).slice(1).toLowerCase()
-      const filters = extension ? [{ name: /^(opencalque|opencad)$/.test(extension) ? 'OpenCalque' : extension.toUpperCase(), extensions: [extension] }] : []
+      const filters = extension ? [{ name: /^(opencalque|opencad)$/.test(extension) ? 'HomeOS Planner' : extension.toUpperCase(), extensions: [extension] }] : []
       let defaultPath = suggestedName
       for (let asked = 0; ; asked++) {
         const result = await dialog.showSaveDialog(win, { defaultPath, filters, properties: ['showOverwriteConfirmation'] })
@@ -699,7 +684,7 @@ app.whenReady().then(() => {
 
   // Agents on this computer, while the person lets them (bridge.ts): what they ask runs in the window.
   ipcMain.on('bridge:set', (event, on: boolean) => void setBridge(on, event.sender))
-  ipcMain.handle('bridge:command', () => agentCommand({ exe: process.execPath, packaged: app.isPackaged, appPath: app.getAppPath(), env: process.env, platform: process.platform, version: app.getVersion() }))
+  ipcMain.handle('bridge:command', () => agentCommand({ exe: process.execPath, packaged: app.isPackaged, appPath: app.getAppPath(), env: process.env }))
   ipcMain.on('bridge:result', (_, id: number, result: unknown) => {
     bridgeCalls.get(id)?.(result)
     bridgeCalls.delete(id)
@@ -720,11 +705,6 @@ app.whenReady().then(() => {
   ipcMain.handle('energyplus:run', (event, epjson: unknown) => energyPlus.run(epjson, (line) => !event.sender.isDestroyed() && event.sender.send('energyplus:line', line)))
   ipcMain.on('energyplus:cancel', () => energyPlus.cancel())
 
-  // A newer version of the app: looked for when the window asks (updates.ts).
-  ipcMain.on('update:listen', (event) => listen(event.sender))
-  ipcMain.on('update:check', () => checkForUpdate())
-  ipcMain.on('update:install', () => installUpdate())
-
   createWindow()
 })
 
@@ -736,5 +716,4 @@ app.on('will-quit', () => {
   homeAssistant.cancel()
 })
 
-// Unless the windows closed to install an update, which then quits the app itself.
-app.on('window-all-closed', () => installOnClose() || app.quit())
+app.on('window-all-closed', () => app.quit())

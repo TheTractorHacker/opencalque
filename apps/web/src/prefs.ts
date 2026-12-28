@@ -34,8 +34,6 @@ export interface Prefs {
   autosave: boolean
   /** Offer a new drawing, a file or the example in a window when the app starts. */
   showWelcome: boolean
-  /** Desktop app: look for a newer version when the app starts, and download it where it can install it. */
-  checkUpdates: boolean
   showGrid: boolean
   /** The floating toolbar at the foot of the drawing: put away, its arrow stays and brings it back. */
   showToolbar: boolean
@@ -207,7 +205,6 @@ const DEFAULTS: Prefs = {
   paperSeries: 'ISO',
   autosave: true,
   showWelcome: true,
-  checkUpdates: true,
   showGrid: true,
   showToolbar: true,
   snapToGrid: true,

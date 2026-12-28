@@ -338,7 +338,7 @@ export function removeOps(doc: Document, ids: Iterable<string>): Op[] {
 
 /** What a script that still uses wall types is told: format 2 took them out. */
 export const NO_WALL_TYPES =
-  'Wall types were taken out in format 2 (OpenCalque 1.2): a wall carries what it is made of itself. Give walls their "material" and "thickness", and a "height" or a "style" of their own; a wall of several materials is several walls side by side.'
+  'Wall types were taken out in format 2 (HomeOS Planner 1.2): a wall carries what it is made of itself. Give walls their "material" and "thickness", and a "height" or a "style" of their own; a wall of several materials is several walls side by side.'
 
 /** Refuses what a node or patch says of wall types; taking it away (null) is let through. */
 function typeless(input: Record<string, unknown>): void {

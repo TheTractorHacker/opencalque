@@ -6,17 +6,8 @@
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="theme-color" content="#ffffff" />
-    <title>OpenCalque</title>
-    <!-- For search engines and language models, which do not run the editor: what this is, and where it is told (/about/, made by packages/cli/src/build-site.ts). -->
-    <meta name="description" content="OpenCalque: a free, open-source 2D editor for floor plans and layouts, in the browser. Walls, doors, windows, rooms with their areas, furniture, sheets at scale, PDF and DXF export." />
-    <link rel="alternate" type="text/plain" title="OpenCalque for language models" href="https://opencalque.com/llms.txt" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="OpenCalque" />
-    <meta property="og:title" content="OpenCalque: free, open-source floor plan editor" />
-    <meta property="og:description" content="2D floor plans in the browser or on the desktop. Open source, plain JSON, with an MCP server for AI agents." />
-    <meta property="og:url" content="https://opencalque.com/" />
-    <meta property="og:image" content="https://opencalque.com/about/screenshot.png" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <title>HomeOS Planner</title>
+    <meta name="description" content="HomeOS Planner: a 2D editor for floor plans and layouts, with home technology planning." />
     <noscript><style>#splash { display: none; }</style></noscript>
     <style>
       /* The loading screen, shown from the first paint while the app's code loads, and taken away
@@ -116,16 +107,20 @@
     <div id="root"></div>
     <noscript>
       <main style="max-width: 40em; margin: 48px auto; padding: 0 16px; font: 16px/1.6 system-ui, sans-serif">
-        <h1>OpenCalque</h1>
+        <h1>HomeOS Planner</h1>
         <p>A free, open-source 2D architectural editor for floor plans and layouts. The editor needs JavaScript.</p>
-        <p><a href="/about/">What OpenCalque is</a> · <a href="https://github.com/laurent512/opencalque/releases/latest">Desktop app</a> · <a href="/llms.txt">For language models</a> · <a href="https://github.com/laurent512/opencalque">Source</a></p>
+        <p><a href="https://github.com/TheTractorHacker/opencalque">Source</a></p>
       </main>
     </noscript>
-    <div id="splash" role="progressbar" aria-label="OpenCalque">
+    <div id="splash" role="progressbar" aria-label="HomeOS Planner">
       <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#0d99ff" />
-        <path d="M32 14 52 25 32 36 12 25Z" fill="#fff" />
-        <path d="M12 33 32 44 52 33M12 41 32 52 52 41" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity=".8" />
+        <rect width="64" height="64" rx="14" fill="#0f766e" />
+        <path d="M10 31 32 12 54 31M16 27v24h32V27" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M32 36 24 45M32 36l8 9M32 36V26" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round" />
+        <circle cx="32" cy="36" r="5" fill="#fbbf24" />
+        <circle cx="32" cy="26" r="3" fill="#fbbf24" />
+        <circle cx="24" cy="45" r="3" fill="#fbbf24" />
+        <circle cx="40" cy="45" r="3" fill="#fbbf24" />
       </svg>
       <div class="splash-bar"></div>
     </div>

@@ -7,7 +7,6 @@ import { platform, type FieldEdit, type NativeMenuBar, type NativeMenuItem } fro
 import { usePrefs } from './prefs'
 import { useStore } from './store'
 import { textSelected } from './textSelection'
-import { useUpdate } from './updates'
 import { useWindows } from './windows'
 
 /*
@@ -24,8 +23,8 @@ import { useWindows } from './windows'
 
 /** The menus of the window that are not in the system's bar as they are. */
 const PREFERENCES = 'Preferences'
-const APP: (string | null)[] = ['help.about', null, 'app.checkUpdate', null, 'prefs.open']
-const HELP: (string | null)[] = ['palette.open', null, 'help.welcome', 'help.feedback']
+const APP: (string | null)[] = ['help.about', null, 'prefs.open']
+const HELP: (string | null)[] = ['palette.open', null, 'help.welcome']
 
 /** The commands that, chosen while a text field has the focus, do there what the system does in one. */
 const IN_FIELD: Record<string, FieldEdit> = {
@@ -79,18 +78,18 @@ export function nativeMenuBar(): NativeMenuBar {
   const app = lines(APP, commands, overrides)
   // The window's About is the app's, with what is new; macOS calls it after the app.
   const about = app.find((item) => item.id === 'help.about')
-  if (about) about.label = t('About OpenCalque')
+  if (about) about.label = t('About HomeOS Planner')
   return {
     app: [
       ...app,
       { separator: true },
       { role: 'services', label: t('Services') },
       { separator: true },
-      { role: 'hide', label: t('Hide OpenCalque') },
+      { role: 'hide', label: t('Hide HomeOS Planner') },
       { role: 'hideOthers', label: t('Hide others') },
       { role: 'unhide', label: t('Show all') },
       { separator: true },
-      { role: 'quit', label: t('Quit OpenCalque') },
+      { role: 'quit', label: t('Quit HomeOS Planner') },
     ],
     menus: [
       ...MENUS.filter(([title]) => title !== PREFERENCES).map(([title, entries]) => ({ label: t(title), items: lines(entries, commands, overrides) })),
@@ -149,7 +148,7 @@ export function startNativeMenu(): () => void {
   }
   send()
   // Whatever can change a line: its title (the language), its key, whether it applies, whether it is ticked, and which there are.
-  const stops = [useStore, usePrefs, useCommands, useDock, useWindows, useUpdate, useExtensions].map((store) => (store as { subscribe(listener: () => void): () => void }).subscribe(later))
+  const stops = [useStore, usePrefs, useCommands, useDock, useWindows, useExtensions].map((store) => (store as { subscribe(listener: () => void): () => void }).subscribe(later))
   // And where the focus is and what text is selected: the lines of the system's editing apply then (`systemEdit`).
   const events = ['selectionchange', 'focusin', 'focusout'] as const
   for (const event of events) document.addEventListener(event, later)

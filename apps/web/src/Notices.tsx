@@ -1,18 +1,15 @@
 import { Info, X } from 'lucide-react'
-import { AnswerNotice } from './feedback/AnswerNotice'
 import { t } from './i18n'
 import { useWindows } from './windows'
 
 /**
- * The notices in the top right corner, under the menu bar: what the editor has just to say (`toast`)
- * above a new answer to a report sent from here. Shown there rather than at the foot of the
- * drawing, where the bar of the tool in use covered them.
+ * The notices in the top right corner, under the menu bar: what the editor has just to say (`toast`).
+ * Shown there rather than at the foot of the drawing, where the bar of the tool in use covered them.
  */
 export function Notices() {
   return (
     <div className="notices">
       <Toast />
-      <AnswerNotice />
     </div>
   )
 }

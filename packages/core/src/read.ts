@@ -18,13 +18,13 @@ import { keepUnknown } from './unknown'
 /** Raised for a drawing written in a newer version of the format than this app reads. */
 export class NewerFormatError extends Error {
   constructor(readonly version: number) {
-    super(`This drawing was saved by a newer version of OpenCalque (its format is version ${version}; this version reads up to ${FORMAT_VERSION}). Update OpenCalque to open it.`)
+    super(`This drawing was saved by a newer version of HomeOS Planner (its format is version ${version}; this version reads up to ${FORMAT_VERSION}). Update HomeOS Planner to open it.`)
     this.name = 'NewerFormatError'
   }
 }
 
 const isPlain = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-const invalid = (why: string) => new Error(`Not a valid OpenCalque document:\n${why}`)
+const invalid = (why: string) => new Error(`Not a valid HomeOS Planner document:\n${why}`)
 
 /**
  * Validates untrusted JSON into a document, and says what had to be put right for it to open
@@ -52,7 +52,7 @@ export function readDocument(json: unknown): { doc: Document; repairs: string[] 
   if (isPlain(raw.nodes)) {
     for (const [key, node] of Object.entries(raw.nodes)) {
       if (isPlain(node) && typeof node.type === 'string' && !NODE_TYPES.includes(node.type)) {
-        throw invalid(`node "${key}" is a "${node.type}", which this version of OpenCalque does not know. It may have been made by a newer version.`)
+        throw invalid(`node "${key}" is a "${node.type}", which this version of HomeOS Planner does not know. It may have been made by a newer version.`)
       }
     }
   }

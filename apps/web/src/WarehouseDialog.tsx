@@ -462,7 +462,7 @@ function Extensions({ catalog }: { catalog: DeclarativeExtension[] }) {
   return (
     <>
       <div className="warehouse-list">
-        {all.length === 0 && <p className="hint">{t('No extension added. Everything that comes with OpenCalque (doors, windows, stairs, kitchens and bathrooms, furniture, electrical symbols, annotations) is in the object library already.')}</p>}
+        {all.length === 0 && <p className="hint">{t('No extension added. Everything that comes with HomeOS Planner (doors, windows, stairs, kitchens and bathrooms, furniture, electrical symbols, annotations) is in the object library already.')}</p>}
         {all.map((extension) => (
           <div key={extension.id} className="warehouse-row">
             <div>

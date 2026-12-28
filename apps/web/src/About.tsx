@@ -1,7 +1,6 @@
 import { Modal } from './Modal'
 import { useEffect, useState } from 'react'
 import { msg, t } from './i18n'
-import { platform } from './platform'
 import { RELEASES, REPOSITORY, VERSION } from './release'
 import { useStore } from './store'
 import { Logo } from './Welcome'
@@ -12,15 +11,8 @@ const close = () => useWindows.setState({ aboutOpen: false })
 /** The headings the changelog files changes under, so that they can be shown in the user's language. */
 const HEADINGS: Record<string, string> = { New: msg('New'), Improved: msg('Improved'), Fixed: msg('Fixed') }
 
-/**
- * Kept to a few words on one line. Reporting a bug and looking for a new version are in the
- * Preferences menu and the command list; the downloads are offered only in the browser, where
- * they are how to get the desktop app (which looks for its new versions itself).
- */
-const LINKS: [string, string][] = [
-  [msg('Source code'), REPOSITORY],
-  ...(platform.checkForUpdate ? [] : [[msg('Downloads'), `${REPOSITORY}/releases`] as [string, string]]),
-]
+/** Kept to a few words on one line. */
+const LINKS: [string, string][] = [[msg('Source code'), REPOSITORY]]
 
 /**
  * The licences of what the app includes (THIRD-PARTY-NOTICES.txt, written by `pnpm notices`),
@@ -49,9 +41,10 @@ export function About() {
       <div className="about-head">
         <Logo size={52} />
         <div>
-          <h2>OpenCalque</h2>
+          <h2>HomeOS Planner</h2>
           <p>{t('Version {version}', { version: VERSION })}</p>
           <p className="faint">{t('A free, open-source drawing tool for plans and layouts. No account, nothing sent anywhere.')}</p>
+          <p className="faint">{t('Based on OpenCalque (MIT licence). Copyright (c) 2026 OpenCalque contributors.')}</p>
           <p className="about-links">
             {LINKS.map(([name, url]) => (
               <a key={url} href={url} target="_blank" rel="noreferrer">

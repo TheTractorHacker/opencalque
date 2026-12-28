@@ -101,7 +101,6 @@ import { APPLY_MODE, APPLY_MODES } from './ai/applyMode'
 import { SNAP_CHOICES, snapCommand, snapOn, toggleSnap } from './snaps'
 import { toggleTheme, useTheme } from './theme'
 import { labelOf } from './ui'
-import { checkForUpdate, useUpdate } from './updates'
 import { RESERVED_KEYS, readShortcutsFile, settleShortcuts, shortcutsFile } from './shortcuts'
 import { richEditor, SIZE_STEP } from './textFormat'
 import { textSelected } from './textSelection'
@@ -586,8 +585,7 @@ const STATIC: Command[] = [
   // The dev server's only: what it was given to try (`devNote.ts`).
   ...(import.meta.env.DEV ? [{ id: 'view.devNote', title: msg('What to try'), category: 'View', checked: () => useDevNote.getState().open, run: () => useDevNote.setState((s) => ({ open: !s.open })) } satisfies Command] : []),
   { id: 'help.welcome', title: msg('Welcome window'), category: 'General', global: true, run: () => useWindows.setState({ welcomeOpen: true }) },
-  { id: 'help.feedback', title: msg('Feedback'), category: 'General', keywords: 'report bug idea issue problem feature request answer reply', global: true, run: () => useWindows.setState({ feedbackOpen: true }) },
-  { id: 'help.about', title: msg('About OpenCalque and what is new'), category: 'General', global: true, run: () => useWindows.setState({ aboutOpen: true }) },
+  { id: 'help.about', title: msg('About HomeOS Planner and what is new'), category: 'General', global: true, run: () => useWindows.setState({ aboutOpen: true }) },
   { id: 'prefs.open', title: msg('Preferences'), category: 'General', keys: ['Mod+,'], global: true, run: () => useWindows.setState({ preferencesOpen: true }) },
   { id: 'view.zoomOut', title: msg('Zoom out'), category: 'View', keys: ['-', 'Mod+-'], run: () => zoomBy(0.8) },
 
@@ -698,27 +696,8 @@ const STATIC: Command[] = [
   { id: 'layer.add', title: msg('Add layer'), category: 'Layers', run: () => apply([{ op: 'add_layer', layer: { name: t('Layer {n}', { n: Object.keys(get().doc.layers).length + 1 }) } }]) },
 ]
 
-const update = useUpdate.getState
-
 /** Whether the plan shown is a level of a page. */
 const onLevel = () => get().doc.nodes[get().page]?.type === 'level'
-
-const UPDATES: Command[] = [
-  { id: 'app.checkUpdate', title: msg('Check for a new version'), category: 'General', keywords: 'update upgrade', run: checkForUpdate },
-  { id: 'app.installUpdate', title: msg('Restart to install the new version'), category: 'General', keywords: 'update upgrade', when: () => update().status === 'ready', run: () => platform.installUpdate?.() },
-  {
-    id: 'app.downloadUpdate',
-    title: msg('Download the new version'),
-    category: 'General',
-    keywords: 'update upgrade',
-    when: () => update().status === 'available',
-    // The desktop app opens the page in the browser.
-    run: () => {
-      const state = update()
-      if (state.status === 'available') window.open(state.url, '_blank')
-    },
-  },
-]
 
 /** Every command available right now, including those that depend on the drawing and on extensions. */
 export function allCommands(): Command[] {
@@ -727,8 +706,6 @@ export function allCommands(): Command[] {
     ...STATIC,
     // The desktop app copies a drawing before it first writes over it; the web app has no such folder.
     ...(platform.showBackups ? [{ id: 'file.backups', title: msg('Show backups of drawings'), category: 'File', run: () => platform.showBackups?.() }] : []),
-    // The desktop app looks for newer versions of itself; the web app is always the newest.
-    ...(platform.checkForUpdate ? UPDATES : []),
     // What a tool draws (a lintel) has that tool's command instead.
     ...[...registry.parametric.values()].filter((kind) => !kind.drawnBy).map((kind): Command => ({
       id: `place.${kind.kind}`,

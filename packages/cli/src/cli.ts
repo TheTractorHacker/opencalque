@@ -231,7 +231,7 @@ async function main(): Promise<void> {
       const files = characters.length === 0 ? [] : pdfFontNames(characters).map((name) => join(FONTS, `${name}-Regular.ttf`))
       // NotoSansSC is asked for whenever Noto Sans might lack a letter; only Chinese, Japanese and Korean need it.
       const asian = characters.some((char) => /[⺀-鿿가-힯豈-﫿＀-￯]/.test(char))
-      for (const missing of asian ? files.filter((font) => !existsSync(font)) : []) console.error(`warning: ${basename(missing)} is not installed, so the letters it holds are left out. A checkout of OpenCalque or the desktop app has it.`)
+      for (const missing of asian ? files.filter((font) => !existsSync(font)) : []) console.error(`warning: ${basename(missing)} is not installed, so the letters it holds are left out. A checkout of HomeOS Planner or the desktop app has it.`)
       const fonts = files.filter((font) => existsSync(font)).map((font) => new Uint8Array(readFileSync(font)))
       const pdf = toPDF(doc, registry, undefined, { fonts })
       if (out) writeFileSync(out, pdf)

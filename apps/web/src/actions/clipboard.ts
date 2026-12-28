@@ -235,7 +235,7 @@ export const paste = (inPlace = false) => {
     // There, where the menu was opened, else where the pointer is.
     if (fromView && pasteInView(fromView, lastCopy, at ?? drawing.pointer?.() ?? undefined)) return
     let clip = clipOf(text || lastCopy)
-    if (!clip) return toast(t('There is nothing from OpenCalque on the clipboard.'))
+    if (!clip) return toast(t('There is nothing from HomeOS Planner on the clipboard.'))
     // Taken from where it was seen to the same place as seen from here: out of a component it was cut from, onto the page.
     const from = clipPlacement(clip)
     const to = scopePlacement()

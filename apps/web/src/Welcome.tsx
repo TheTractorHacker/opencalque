@@ -1,6 +1,6 @@
 import { Modal } from './Modal'
 import { useEffect, useRef, useState } from 'react'
-import { Briefcase, Building2, FilePlus, FileText, FolderOpen, History, House, LayoutTemplate, MessageSquarePlus, Sparkles, TriangleAlert, X, type LucideIcon } from 'lucide-react'
+import { Briefcase, Building2, FilePlus, FileText, FolderOpen, History, House, LayoutTemplate, Sparkles, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { guarded, newDocument, openDocument, openExample, openRecent, type Example } from './actions'
 import { language, LANGUAGES, msg, t } from './i18n'
 import { platform } from './platform'
@@ -19,9 +19,13 @@ const close = () => useWindows.setState({ welcomeOpen: false })
 export function Logo({ size }: { size: number }) {
   return (
     <svg className="logo" width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      <rect width="64" height="64" rx="14" fill="#0d99ff" />
-      <path d="M32 14 52 25 32 36 12 25Z" fill="#fff" />
-      <path d="M12 33 32 44 52 33M12 41 32 52 52 41" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" opacity=".8" />
+      <rect width="64" height="64" rx="14" fill="#0f766e" />
+      <path d="M10 31 32 12 54 31M16 27v24h32V27" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M32 36 24 45M32 36l8 9M32 36V26" fill="none" stroke="#fbbf24" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="32" cy="36" r="5" fill="#fbbf24" />
+      <circle cx="32" cy="26" r="3" fill="#fbbf24" />
+      <circle cx="24" cy="45" r="3" fill="#fbbf24" />
+      <circle cx="40" cy="45" r="3" fill="#fbbf24" />
     </svg>
   )
 }
@@ -90,11 +94,11 @@ export function Welcome() {
   }
 
   return (
-    <Modal label={t('Welcome to OpenCalque')} className="welcome" backdropClassName="welcome-backdrop" boxRef={box} onClose={close}>
+    <Modal label={t('Welcome to HomeOS Planner')} className="welcome" backdropClassName="welcome-backdrop" boxRef={box} onClose={close}>
       <div className="welcome-head">
         <Logo size={46} />
         <div className="welcome-title">
-          <h2>{t('Welcome to OpenCalque')}</h2>
+          <h2>{t('Welcome to HomeOS Planner')}</h2>
           <p className="faint">{t('Plans and layouts drawn to scale, free and open source.')}</p>
         </div>
         <button className="welcome-news" onClick={() => useWindows.setState({ welcomeOpen: false, aboutOpen: true })}>
@@ -179,10 +183,6 @@ export function Welcome() {
           <input type="checkbox" checked={show} onChange={(e) => setPrefs({ showWelcome: e.target.checked })} />
           {t('Show this window when the app starts')}
         </label>
-        <button className="text-button welcome-feedback" onClick={() => useWindows.setState({ welcomeOpen: false, feedbackOpen: true, feedbackReport: null })}>
-          <MessageSquarePlus size={13} />
-          {t('Report a bug or suggest an idea')}
-        </button>
       </footer>
     </Modal>
   )

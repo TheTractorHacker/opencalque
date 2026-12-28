@@ -360,7 +360,7 @@ test('opens a drawing that needs repairs, and says so; refuses one from a newer 
 
   // Refused, it takes no tab: the drawing shown stays.
   await choose(page, () => page.keyboard.press('Control+o'), 'future.opencalque', drawing({}, { version: 99 }))
-  await expect(page.locator('.toast')).toContainText('future.opencalque was saved by a newer version of OpenCalque')
+  await expect(page.locator('.toast')).toContainText('future.opencalque was saved by a newer version of HomeOS Planner')
   await expect(objectRows(page)).toHaveCount(2)
 })
 
@@ -2827,7 +2827,7 @@ test('shows the version and its notes under About, and the licences of what the 
   await startWith(page)
   await openEditor(page)
   await page.keyboard.press('Control+k')
-  await page.keyboard.type('About OpenCalque')
+  await page.keyboard.type('About HomeOS Planner')
   await page.keyboard.press('Enter')
   const about = page.locator('.dialog.about')
   await expect(about.locator('.about-notes h4').first()).toContainText(/^Version \d+\.\d+\.\d+/)

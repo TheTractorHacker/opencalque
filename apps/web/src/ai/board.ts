@@ -4,7 +4,7 @@ import type { Need, PlanNote, Report } from './team'
 
 /*
  * What the experts leave in the conversation open besides what they say and propose: the needs
- * they send one another, the features they offer to report, the notes they pin on the plan, and
+ * they send one another, the features they find missing, the notes they pin on the plan, and
  * whom the person writes to (the "To" chip of the composer). Kept with the conversation
  * (`chat.ts`); the notes and the cursor are of the screen only, never in the drawing.
  */
@@ -27,12 +27,6 @@ export const useBoard = create(() => ({
 export function setNeed(id: string, patch: Partial<Need>): void {
   const need = useBoard.getState().needs[id]
   if (need) useBoard.setState((s) => ({ needs: { ...s.needs, [id]: { ...need, ...patch } } }))
-}
-
-/** Changes a report. */
-export function setReport(id: string, patch: Partial<Report>): void {
-  const report = useBoard.getState().reports[id]
-  if (report) useBoard.setState((s) => ({ reports: { ...s.reports, [id]: { ...report, ...patch } } }))
 }
 
 /** Most notes kept in a conversation: the oldest go. */

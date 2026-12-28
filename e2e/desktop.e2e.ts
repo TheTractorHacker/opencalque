@@ -286,16 +286,16 @@ test('desktop: the app gives the command that makes it a server, and that comman
     await openAiPreferences(page)
     const lines = page.locator('.pref-command code')
     await expect(lines).toHaveCount(2)
-    await expect(lines.first()).toHaveText(/^claude mcp add opencalque-live -- /)
+    await expect(lines.first()).toHaveText(/^claude mcp add homeos-planner-live -- /)
     const shown = (await lines.first().textContent())!
     // Codex is given the same server.
-    await expect(lines.last()).toHaveText(`codex mcp add opencalque-live -- ${shown.split(' -- ')[1]}`)
+    await expect(lines.last()).toHaveText(`codex mcp add homeos-planner-live -- ${shown.split(' -- ')[1]}`)
     const words = [...shown.split(' -- ')[1].matchAll(/"([^"]*)"|(\S+)/g)].map((m) => m[1] ?? m[2])
     expect(words.at(-1)).toBe('--mcp')
 
     const agent = liveAgent(env, [words[0], words.slice(1)])
     const hello = (await agent.start()) as unknown as { result: { serverInfo: { name: string } } }
-    expect(hello.result.serverInfo.name).toBe('opencalque')
+    expect(hello.result.serverInfo.name).toBe('homeos-planner')
     const summary = JSON.parse((await agent.call('describe_drawing')).content[0].text!)
     expect(summary.pages).toHaveLength(1)
     const guide = await agent.call('read_guide')

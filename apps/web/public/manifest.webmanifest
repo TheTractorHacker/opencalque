@@ -1,6 +1,6 @@
 {
-  "name": "OpenCalque",
-  "short_name": "OpenCalque",
+  "name": "HomeOS Planner",
+  "short_name": "HomeOS Planner",
   "description": "A free, open-source 2D editor for floor plans and layouts.",
   "start_url": "./",
   "scope": "./",

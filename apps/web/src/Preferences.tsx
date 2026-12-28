@@ -131,7 +131,7 @@ function AssistantSettings() {
           placeholder="http://127.0.0.1:7890"
           value={ai.proxy}
           onCommit={(proxy) => setAiPrefs({ proxy })}
-          hint={t('The proxy through which the app reaches the network (the assistant and updates): http:// or socks5://, as in http://127.0.0.1:7890. Leave empty to follow the proxy of the system.')}
+          hint={t('The proxy through which the app reaches the network (the assistant): http:// or socks5://, as in http://127.0.0.1:7890. Leave empty to follow the proxy of the system.')}
         />
       )}
       <Setting label={t('Apply its changes')} hint={t(APPLY_MODE[ai.apply].does)}>
@@ -321,7 +321,7 @@ function TeamSettings() {
         </button>
       )}
       <details className="team-rules">
-        <summary>{t('What every expert is told of how to work in OpenCalque')}</summary>
+        <summary>{t('What every expert is told of how to work in HomeOS Planner')}</summary>
         <pre>{EXPERT_RULES}</pre>
       </details>
     </div>
@@ -528,12 +528,12 @@ const shellWord = (word: string) => (/^[\w./:=-]+$/.test(word) ? word : `"${word
 /** Agents outside the app: whether they may work on the open drawing, and how to connect one. */
 function AgentSettings() {
   const agentBridge = usePrefs((p) => p.agentBridge)
-  const [server, setServer] = useState<{ line: string; node?: boolean }>()
+  const [server, setServer] = useState<{ line: string }>()
   useEffect(() => {
-    void platform.agentBridge?.command().then(({ command, args, node }) => setServer({ line: [command, ...args].map(shellWord).join(' '), node }))
+    void platform.agentBridge?.command().then(({ command, args }) => setServer({ line: [command, ...args].map(shellWord).join(' ') }))
   }, [])
   // The same server for each agent, added the way that agent adds one.
-  const connect = server ? ['claude', 'codex'].map((agent) => `${agent} mcp add opencalque-live -- ${server.line}`) : []
+  const connect = server ? ['claude', 'codex'].map((agent) => `${agent} mcp add homeos-planner-live -- ${server.line}`) : []
   const copy = (line: string) => void navigator.clipboard.writeText(line).then(() => toast(t('Copied to the clipboard')))
   return (
     <>
@@ -543,7 +543,7 @@ function AgentSettings() {
         onChange={(on) => setPrefs({ agentBridge: on })}
         hint={
           <>
-            <p className="hint">{t('Programs on this computer that know how to reach it, such as Claude Code through the OpenCalque MCP server, can then read the open drawing and change it. Each change can be undone.')}</p>
+            <p className="hint">{t('Programs on this computer that know how to reach it, such as Claude Code through the HomeOS Planner MCP server, can then read the open drawing and change it. Each change can be undone.')}</p>
             <p className="hint">{t('Any program you run on this computer can then reach the open drawing, so turn this off when you are not using it.')}</p>
           </>
         }
@@ -558,7 +558,6 @@ function AgentSettings() {
             </button>
           </div>
         ))}
-        {server?.node && <p className="hint">{t('This needs Node.js 22 or later on this computer.')}</p>}
         <p className="hint">
           <a href={`${REPOSITORY}#ai-agents`} target="_blank" rel="noreferrer">
             {t('Other agents, and working on files')}
@@ -634,14 +633,6 @@ function GeneralSettings() {
           hint={t('A drawing is saved to its file a moment after each change. A new drawing has to be saved once first, to give it a file.')}
         />
         <Toggle label={t('Show the welcome window when the app starts')} checked={prefs.showWelcome} onChange={(showWelcome) => setPrefs({ showWelcome })} />
-        {platform.checkForUpdate && (
-          <Toggle
-            label={t('Check for a new version when the app starts')}
-            checked={prefs.checkUpdates}
-            onChange={(checkUpdates) => setPrefs({ checkUpdates })}
-            hint={t('OpenCalque asks GitHub, where it is published, whether a newer version is out. Where it can, it downloads it and installs it when the app closes.')}
-          />
-        )}
       </Section>
     </>
   )

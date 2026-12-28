@@ -232,7 +232,7 @@ export const TRADE_SHEET_WORDS: Required<Omit<TradeSheetWords, 'page' | 'sheet' 
   remarks: 'Mounting heights and remarks',
   elevation: 'Elevation',
   plan: 'Plan',
-  mention: 'Indicative plan made with OpenCalque, to be checked by the installer.',
+  mention: 'Indicative plan made with HomeOS Planner, to be checked by the installer.',
 }
 
 export interface TradeSheetRequest {

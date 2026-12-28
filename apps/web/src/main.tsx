@@ -1,4 +1,3 @@
-import './migrate'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { blankDocument, followNumbers } from './actions'
@@ -13,21 +12,17 @@ import { startTheme } from './theme'
 import { startProxy } from './proxy'
 import { startScrollbars } from './scrollbars'
 import { startAgentBridge } from './ai/bridge'
-import { startUpdates } from './updates'
 import { keepForOffline } from './offline'
-import { noteUncaughtErrors } from './feedback/errors'
 import './styles.css'
 
 // The language is known only now, so the first empty drawing is made here, with its page and
 // layer named in it.
-noteUncaughtErrors()
 loadExtensions()
 setLanguage(usePrefs.getState().language, registry.translations)
 startTheme()
 startProxy()
 // Before the app, so that the thumbs hear a press before the menus do (`scrollbars.ts`).
 startScrollbars()
-startUpdates()
 keepForOffline()
 startAgentBridge()
 if (platform.secrets) void keepKeysIn(platform.secrets)

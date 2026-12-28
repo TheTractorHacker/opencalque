@@ -113,7 +113,7 @@ export function readDrawing(name: string, text: string): { doc: Document; then: 
   try {
     json = JSON.parse(text)
   } catch {
-    throw new Error(t('{file} is not an OpenCalque drawing: it does not hold JSON text.', { file: name }))
+    throw new Error(t('{file} is not a HomeOS Planner drawing: it does not hold JSON text.', { file: name }))
   }
   try {
     const { doc, repairs } = readDocument(json)
@@ -124,7 +124,7 @@ export function readDrawing(name: string, text: string): { doc: Document; then: 
     }
     return { doc, then }
   } catch (error) {
-    if (error instanceof NewerFormatError) throw new Error(t('{file} was saved by a newer version of OpenCalque. Update OpenCalque to open it.', { file: name }))
+    if (error instanceof NewerFormatError) throw new Error(t('{file} was saved by a newer version of HomeOS Planner. Update HomeOS Planner to open it.', { file: name }))
     throw new Error(t('{file} could not be opened: {reason}', { file: name, reason: (error as Error).message }))
   }
 }
@@ -550,7 +550,7 @@ export function libraryOps(doc: Document, library: Document, ids: string[], name
   return { ops: [...result.ops, ...named], imported: result.imported }
 }
 
-/** Any OpenCalque document can be used as a library: this copies all of its components in. */
+/** Any HomeOS Planner document can be used as a library: this copies all of its components in. */
 export const importLibrary = () =>
   guarded(async () => {
     const file = await platform.open(DRAWING_EXTENSIONS)

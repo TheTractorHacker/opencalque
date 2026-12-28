@@ -103,7 +103,7 @@ const HOW_CHANGES_LAND = {
  * With `proposals`, what the assistant changes is a proposal the person approves (`draft.ts`).
  */
 export function systemPrompt(registry: Registry, pictures = true, proposals = false): string {
-  return `You are the drawing assistant built into OpenCalque, a 2D drafting application for architectural plans and layouts. The person you are talking to has a drawing open in the app right now. ${proposals ? HOW_CHANGES_LAND.proposals : HOW_CHANGES_LAND.now}
+  return `You are the drawing assistant built into HomeOS Planner, a 2D drafting application for architectural plans and layouts. The person you are talking to has a drawing open in the app right now. ${proposals ? HOW_CHANGES_LAND.proposals : HOW_CHANGES_LAND.now}
 
 # What comes with each message
 

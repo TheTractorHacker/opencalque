@@ -61,12 +61,6 @@ const desktop: Platform = {
     ipcRenderer.send('file:listen')
   },
   showBackups: () => ipcRenderer.send('file:showBackups'),
-  checkForUpdate: () => ipcRenderer.send('update:check'),
-  onUpdate: (listener) => {
-    ipcRenderer.on('update:state', (_, state) => listener(state))
-    ipcRenderer.send('update:listen')
-  },
-  installUpdate: () => ipcRenderer.send('update:install'),
   onCloseRequest: (listener) => {
     ipcRenderer.on('app:closeRequest', async () => {
       // Heard at once, so that the app does not ask in a dialog of its own; answered once the user has.

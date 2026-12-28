@@ -33,7 +33,7 @@ describe('the menus of the system’s menu bar', () => {
     const shown = [...ids(bar.app), ...bar.menus.flatMap((menu) => ids(menu.items))]
     const inWindow = MENUS.flatMap(([, entries]) => entries.filter((entry): entry is string => typeof entry === 'string' && !entry.startsWith('@')))
     // Those the web app has; the desktop app's own (backups, updates) come with its platform.
-    for (const id of inWindow.filter((id) => !['file.backups', 'app.checkUpdate'].includes(id))) expect(shown).toContain(id)
+    for (const id of inWindow.filter((id) => id !== 'file.backups')) expect(shown).toContain(id)
     expect(ids(bar.app)).toEqual(expect.arrayContaining(['help.about', 'prefs.open']))
     expect(bar.app.at(-1)?.role).toBe('quit')
     expect(bar.menus.map((menu) => menu.label)).toEqual(['File', 'Edit', 'Object', 'View', 'HomeOS', 'Window', 'Help'])

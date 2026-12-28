@@ -104,7 +104,7 @@ describe('the sheet of a trade', () => {
     // The mounting heights, and the line at the foot.
     const texts = Object.values(after.nodes).filter((n): n is NodeOf<'text'> => n.type === 'text' && n.parent === sheet.page).map((n) => n.text)
     expect(texts.some((t) => t.startsWith('Mounting heights and remarks\n') && /Socket: 0.30 m/.test(t) && /Switch: 1.10 m/.test(t))).toBe(true)
-    expect(texts).toContain('Indicative plan made with OpenCalque, to be checked by the installer.')
+    expect(texts).toContain('Indicative plan made with HomeOS Planner, to be checked by the installer.')
     // The sheet leaves the plan as right as it was.
     expect(checkDrawing(after, registry)).toEqual(checkDrawing(doc, registry))
   })
@@ -197,7 +197,7 @@ describe('the sheet of a trade', () => {
 
 describe('make_trade_sheet, the tool every agent has', () => {
   it('makes the sheet in one edit, in the words the host gives, and says what it moved', async () => {
-    const h = host(flat(), () => ({ legend: 'Légende', mention: 'Plan indicatif établi avec OpenCalque, à valider par l’installateur.' }))
+    const h = host(flat(), () => ({ legend: 'Légende', mention: 'Plan indicatif établi avec HomeOS Planner, à valider par l’installateur.' }))
     const out = await runDrawingTool('make_trade_sheet', { trade: 'electrician', title: 'Électricité — implantation' }, h)
     expect(out.isError).toBeUndefined()
     const result = JSON.parse(out.content)

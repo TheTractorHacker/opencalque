@@ -28,7 +28,7 @@ describe('drawings from other versions', () => {
   it('refuses a drawing of a newer format, saying so', () => {
     const raw = { ...file(), version: FORMAT_VERSION + 1 }
     expect(() => parseDocument(raw)).toThrow(NewerFormatError)
-    expect(() => parseDocument(raw)).toThrow(/newer version of OpenCalque/)
+    expect(() => parseDocument(raw)).toThrow(/newer version of HomeOS Planner/)
   })
 
   it('names a type of node it does not know', () => {
