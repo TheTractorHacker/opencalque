@@ -1,0 +1,68 @@
+[
+ {
+  "op": "add_layer",
+  "layer": {
+   "name": "Architecture"
+  }
+ },
+ {
+  "op": "add_layer",
+  "layer": {
+   "name": "Measurements"
+  }
+ },
+ {
+  "op": "add_layer",
+  "layer": {
+   "name": "Furniture/Appliances"
+  }
+ },
+ {
+  "op": "add_layer",
+  "layer": {
+   "name": "Lighting"
+  }
+ },
+ {
+  "op": "add_layer",
+  "layer": {
+   "name": "Home Automation"
+  }
+ },
+ {
+  "op": "add_layer",
+  "layer": {
+   "name": "Network & Ethernet"
+  }
+ },
+ {
+  "op": "add_layer",
+  "layer": {
+   "name": "Security & Protect"
+  }
+ },
+ {
+  "op": "add_layer",
+  "layer": {
+   "name": "Electrical & Power"
+  }
+ },
+ {
+  "op": "add_layer",
+  "layer": {
+   "name": "HVAC & Systems"
+  }
+ },
+ {
+  "op": "add_layer",
+  "layer": {
+   "name": "Plumbing/Utilities"
+  }
+ },
+ {
+  "op": "add_layer",
+  "layer": {
+   "name": "Survey Notes"
+  }
+ }
+]
