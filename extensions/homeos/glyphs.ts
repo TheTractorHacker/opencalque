@@ -101,7 +101,8 @@ export const GLYPHS: Record<string, (p: Pen) => Shape[]> = {
   actuator: (p) => [p.box(-0.8, -0.2, 0.05, 0.2), p.line([0.05, 0], [0.75, 0]), p.circle(-0.62, 0, 0.09), p.line([0.55, -0.18], [0.75, 0], [0.55, 0.18]), p.line([0.85, -0.45], [0.85, 0.45])],
   circuit: (p) => [p.circle(0, 0, 0.75), bolt(p)],
   ups: (p) => [p.box(-0.6, -0.55, 0.6, 0.7, 0.08), p.box(-0.25, -0.7, 0.25, -0.55), bolt(p)],
-  pdu: (p) => p.row(6, 0.29, (x) => p.circle(x, 0, 0.55)),
+  // Resizable and always free: its outlets stay inside it however it is stretched.
+  pdu: (p) => p.row(6, 0.29, (x) => ({ ellipse: { cx: `${x} * w / 2`, cy: 0, rx: 'min(0.06 * w, 0.275 * d)', ry: 'min(0.06 * w, 0.275 * d)' } })),
   battery: (p) => [p.box(-0.7, -0.45, 0.6, 0.45, 0.1), p.box(0.6, -0.18, 0.75, 0.18), ...[-0.45, -0.15, 0.15].map((x) => p.box(x - 0.1, -0.25, x + 0.1, 0.25))],
   windowac: (p) => [...snow(p, 0, -0.25, 0.4), ...flow(p), ...[0.15, 0.3].map((y) => p.line([-0.7, y], [0.7, y]))],
   portableac: (p) => [...snow(p, 0, -0.2, 0.45), ...flow(p), p.circle(0, -0.78, 0.12)],

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { addPlanningLayers } from './actions/homeos'
 import { askTradeSheet, canAskTradeSheet } from './actions/tradeSheet'
 import { platform } from './platform'
 import { stepTab, useTabs } from './tabs'
@@ -155,7 +156,7 @@ const browsing = () => useWindows.getState().browsing !== null
 /** One parametric object or one table of quantities selected: what can be made into the shapes it draws. */
 const onlyVectorizable = () => get().selection.length === 1 && ['parametric', 'table'].includes(get().doc.nodes[get().selection[0]]?.type ?? '')
 /** A line, a wall or a divider has its first point and is waiting for the next. */
-const drawingLine = () => get().drawStep > 0 && ['line', 'curve', 'wall', 'divider', 'move', 'copy'].includes(get().tool)
+const drawingLine = () => get().drawStep > 0 && ['line', 'cable', 'curve', 'wall', 'divider', 'move', 'copy'].includes(get().tool)
 /** Something is being dragged with the select tool: moved, or reshaped by one of its points. */
 const dragging = () => get().tool === 'select' && get().base !== null && !get().editingText
 const canHold = () => drawingLine() || dragging()
@@ -196,7 +197,7 @@ function storeOverrides(overrides: Record<string, string[]>): void {
 const tool = (id: Tool, title: string, key: string, keywords?: string): Command => ({ id: `tool.${id}`, title, category: 'Tools', keys: [key], ...(keywords && { keywords }), run: () => setTool(id) })
 
 /** The categories commands are grouped under, listed here so that their names get translated. */
-export const CATEGORIES = [msg('General'), msg('File'), msg('Edit'), msg('Components'), msg('View'), msg('Panels'), msg('Tools'), msg('Pages'), msg('Layers'), msg('Insert'), msg('Extensions'), msg('Text'), msg('Assistant'), msg('Added by')]
+export const CATEGORIES = [msg('General'), msg('File'), msg('Edit'), msg('Components'), msg('View'), msg('Panels'), msg('Tools'), msg('Pages'), msg('Layers'), msg('Insert'), msg('Extensions'), msg('Text'), msg('Assistant'), msg('Added by'), msg('HomeOS')]
 
 const panel = (id: PanelId, keys?: string[]): Command => ({
   id: `view.panel.${id}`,
@@ -347,6 +348,8 @@ const STATIC: Command[] = [
   // What the drawing can tell is wrong with it, in the Problems panel, which checks it again as it changes.
   { id: 'file.check', title: msg('Check the drawing'), category: 'File', global: true, keywords: 'problems errors mistakes inconsistencies verify heights walls rooms', run: () => showPanel('problems') },
   { id: 'file.clearAssistantHistory', title: msg('Clear the experts’ history'), category: 'File', keywords: 'origin provenance who added assistant ai privacy', when: hasOrigins, run: () => void apply(clearOriginOps(get().doc)) },
+  { id: 'homeos.open', title: msg('HomeOS planner'), category: 'HomeOS', global: true, interrupts: true, keywords: 'cables devices inventory history energy hvac heating cooling estimate simulation energyplus openfoam', run: () => useWindows.setState({ homeosOpen: true }) },
+  { id: 'homeos.layers', title: msg('Add the HomeOS planning layers'), category: 'HomeOS', interrupts: true, keywords: 'network security lighting plumbing survey', run: addPlanningLayers },
   { id: 'file.drawingSettings', title: msg('Drawing settings'), category: 'File', global: true, interrupts: true, keywords: 'units decimal comma square feet metres project client address author', run: () => useWindows.setState({ drawingSettingsOpen: true }) },
   { id: 'file.export', title: msg('Export…'), category: 'File', keys: ['Mod+P', 'Mod+E'], global: true, interrupts: true, keywords: 'pdf svg dxf print', run: () => useWindows.setState({ exportOpen: true, exportSelection: false }) },
   // From the right-click menu: what is selected, papers as their sheets in a PDF, anything else alone in a picture.
@@ -591,6 +594,7 @@ const STATIC: Command[] = [
   tool('select', msg('Select'), 'V'),
   tool('hand', msg('Pan'), 'H'),
   tool('line', msg('Line'), 'L'),
+  tool('cable', msg('Cable run'), 'N', msg('network ethernet cat6 fiber coax wire cabling')),
   tool('curve', msg('Curved line'), 'Shift+L'),
   tool('arc', msg('Arc'), 'Shift+O'),
   // Listed before the rectangle tool so that R rotates while an object is being placed.

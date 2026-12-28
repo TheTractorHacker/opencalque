@@ -82,6 +82,37 @@ const desktop: Platform = {
     get: (name) => ipcRenderer.invoke('secret:get', name),
     set: (name, value) => ipcRenderer.invoke('secret:set', name, value),
   },
+  homeAssistant: {
+    settings: () => ipcRenderer.invoke('ha:settings'),
+    save: (input) => ipcRenderer.invoke('ha:save', input),
+    test: () => ipcRenderer.invoke('ha:test'),
+    entities: () => ipcRenderer.invoke('ha:entities'),
+    history: async (request, onProgress) => {
+      const listener = (_: unknown, progress: Parameters<NonNullable<typeof onProgress>>[0]) => onProgress?.(progress)
+      ipcRenderer.on('ha:progress', listener)
+      try {
+        return await ipcRenderer.invoke('ha:history', request)
+      } finally {
+        ipcRenderer.removeListener('ha:progress', listener)
+      }
+    },
+    cancel: () => ipcRenderer.send('ha:cancel'),
+  },
+  energyPlus: {
+    setup: () => ipcRenderer.invoke('energyplus:setup'),
+    chooseExecutable: (title) => ipcRenderer.invoke('energyplus:chooseExecutable', title),
+    chooseWeather: (title) => ipcRenderer.invoke('energyplus:chooseWeather', title),
+    run: async (epjson, onLine) => {
+      const listener = (_: unknown, line: string) => onLine?.(line)
+      ipcRenderer.on('energyplus:line', listener)
+      try {
+        return await ipcRenderer.invoke('energyplus:run', epjson)
+      } finally {
+        ipcRenderer.removeListener('energyplus:line', listener)
+      }
+    },
+    cancel: () => ipcRenderer.send('energyplus:cancel'),
+  },
   // On macOS the menus belong in the system's menu bar, at the top of the screen.
   ...(process.platform === 'darwin'
     ? {

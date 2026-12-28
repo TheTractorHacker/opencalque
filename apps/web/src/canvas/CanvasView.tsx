@@ -21,11 +21,13 @@ import { useTheme } from '../theme'
 import { formatLength, formatNumber, unitSuffix } from '../units'
 import { toWorld } from '../view'
 import { trackedLines, trackedPoints } from './aim'
+import { constrain } from './shapes'
 import { closePreview, useReview } from '../ai/review'
 import { DARK_AROUND_CANVAS, DARK_CANVAS, drawScene, LIGHT_CANVAS, MAX_LINKED_WALLS, onPictureReady, onRepaint, type Overlay, type SizeLabel, type WallLinks } from './draw'
 import { framesOf } from '../perspective/seen'
 import { drawing } from './drawing'
 import { TURNING, type Gesture, type PointerAt } from './gesture'
+import { endCable } from './gestures/cable'
 import { DRAW_PRESS, MOVES, PRESSES, RELEASES } from './gestures'
 import { aim, finishArc, finishPoly, finishShape, polyPoint } from './gestures/drawTools'
 import { enteredJustNow } from './gestures/select'
@@ -367,8 +369,9 @@ export function CanvasView() {
   // Switching tool or container abandons whatever was in progress; not the page a drag carries what it drags to (`pageCarry.ts`).
   useEffect(() => {
     if (carryingTo(scope)) return
-    // A polyline in progress is kept as far as it got; anything else half-done is dropped.
+    // A polyline or a cable run in progress is kept as far as it got; anything else half-done is dropped.
     if (c.gesture.kind === 'poly') finishPoly(c, c.gesture, false)
+    else if (c.gesture.kind === 'cable') endCable(c, c.gesture)
     else reset(c)
     c.placed = newId()
     if (tool === 'connect') connectStart(c)
@@ -455,7 +458,11 @@ export function CanvasView() {
       else if (g.kind === 'parallel') finishOffset(c, g, world, keys)
       else if (g.kind === 'turn' && g.from) finishTurn(c, g, world, keys)
       else if (g.kind === 'displace') finishMove(c, g, world, keys)
-      else if (g.kind === 'poly') {
+      else if (g.kind === 'cable') {
+        // A typed length and angle give the next point, as for a line.
+        g.points.push(constrain('cable', g.points[g.points.length - 1], world))
+        useStore.setState({ drawLocks: {}, axisLock: null })
+      } else if (g.kind === 'poly') {
         g.points.push(polyPoint(c, g, world, keys).p)
         g.since = performance.now()
         useStore.setState({ drawLocks: {}, axisLock: null })
@@ -708,6 +715,9 @@ export function CanvasView() {
       } else if ((e.key === 'Escape' || e.key === 'Enter') && c.gesture.kind === 'poly') {
         // A polyline is finished, not thrown away, by Esc or Enter.
         finishPoly(c, c.gesture, false)
+      } else if (e.key === 'Enter' && c.gesture.kind === 'cable') {
+        // Enter ends a cable run with a free end; Esc (below) gives it up.
+        endCable(c, c.gesture)
       } else if (e.key === 'Escape') {
         // The connect tool goes from the switch selected: Esc lets it go.
         if (c.gesture.kind === 'connect') select([])
@@ -745,6 +755,7 @@ export function CanvasView() {
       // after drawing put it down and take the tool up again).
       if (get().tool === 'select' && g.kind === 'idle') return executeById('tool.repeat')
       if (g.kind === 'poly') finishPoly(c, g, false)
+      else if (g.kind === 'cable') endCable(c, g)
       else if (['draw', 'offset', 'chain', 'arc', 'parallel', 'fillet', 'measure', 'angle', 'turn', 'displace'].includes(g.kind)) reset(c)
       else if (g.kind !== 'idle') return
       if (get().tool !== 'select') setTool('select')

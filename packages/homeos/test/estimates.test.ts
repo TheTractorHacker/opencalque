@@ -1,12 +1,10 @@
-import { readFileSync } from 'node:fs'
-import { applyOps, createDocument, declarativeExtension, type Document, type Op } from '@opencalque/core'
+import { applyOps, createDocument, type Document, type Op } from '@opencalque/core'
 import { standardRegistry } from '@opencalque/warehouse'
 import { describe, expect, it } from 'vitest'
 import { compareEstimates, estimate, ESTIMATE_LABEL, isStale, missingInputs, placedEquipment, wizardInputs } from '../src/estimates'
 import { createScenario, parseScenario, ScenarioError, updateScenario } from '../src/scenario'
 
-const tech = JSON.parse(readFileSync(new URL('../../../extensions/homeos/homeos-tech.json', import.meta.url), 'utf8'))
-const registry = standardRegistry().use(declarativeExtension(tech))
+const registry = standardRegistry()
 
 const wall = (id: string, ax: number, ay: number, bx: number, by: number): Op => ({ op: 'add_node', node: { type: 'wall', id, parent: 'page_1', a: { x: ax, y: ay }, b: { x: bx, y: by }, thickness: 200 } })
 const room = (id: string, x: number, y: number): Op => ({ op: 'add_node', node: { type: 'room', id, parent: 'page_1', name: id, x, y } })

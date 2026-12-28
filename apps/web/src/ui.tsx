@@ -109,6 +109,7 @@ export function kindOf(doc: Document, node: Node, also: Record<string, Node | nu
     return component?.name ?? t(TYPE_LABELS.component)
   }
   if (node.type === 'parametric') return t(registry.parametric.get(node.kind)?.label ?? node.kind)
+  if (node.type === 'polyline' && node.cable) return t('Cable run')
   if (node.type === 'polyline' && node.closed) return t('Polygon')
   if (node.type === 'slab' && node.hole) return t('Opening in the floor')
   if (node.type === 'wall' && node.railing === true) return t('Railing')
@@ -134,6 +135,8 @@ export function labelOf(doc: Document, node: Node): string {
     const [from, to] = [doc.nodes[node.from], doc.nodes[node.to]]
     if (from && to && from.type !== 'link' && to.type !== 'link') return `${labelOf(doc, from)} → ${labelOf(doc, to)}`
   }
+  // A cable run by its cable ID, which tells it from the others.
+  if (node.type === 'polyline' && node.cable) return t('Cable {id}', { id: node.cable.id })
   // A closed polyline is a polygon: what it is called says which.
   if (node.type === 'polyline' && node.closed) return t('Polygon')
   if (node.type === 'slab' && node.hole) return t('Opening in the floor')

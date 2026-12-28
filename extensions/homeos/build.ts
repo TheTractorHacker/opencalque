@@ -1,5 +1,6 @@
 /**
- * Writes `homeos-tech.json`, the HomeOS Planner technology symbols, an extension written as data.
+ * Writes `packages/warehouse/extensions/homeos-tech.json`, the HomeOS Planner technology symbols,
+ * an extension written as data that ships with the app.
  * Run `pnpm exec tsx extensions/homeos/build.ts` after changing this file; the test
  * `packages/warehouse/test/homeos.test.ts` fails when the two differ.
  *
@@ -11,6 +12,7 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { CAMERAS, GLYPHS, pen, type Shape } from './glyphs'
+import { LANGUAGES, SAME, WORDS } from './translations'
 
 type Param = { key: string; label: string; type: 'number' | 'boolean' | 'string'; default: number | boolean | string; options?: string[]; unit?: 'length' | 'angle'; instance?: boolean }
 /** Where it goes: fixed on a wall at a height, hung from the ceiling, or standing where it is put. */
@@ -77,7 +79,7 @@ const rect = (x0: number | string, y0: number | string, x1: number | string, y1:
 /** A camera: where it looks is the way the object is turned, +Y at no rotation. */
 function camera(kind: string, label: string, keywords: string, mount: Mount, fov: number, lens: number): Device {
   // `lens` is where the view starts, along the way it looks: the front of its pictogram.
-  const ray = (side: 1 | -1) => ({ when: 'showView && fov < 360', dash: [120, 80], strokeWidth: 0.5, path: [[0, lens], [`${side} * cos(90 - min(fov, 359) / 2) * range`, `${lens} + sin(90 - min(fov, 359) / 2) * range`]] })
+  const ray = (side: 1 | -1) => ({ when: 'showView && fov < 360', dash: [6, 4], strokeWidth: 0.5, path: [[0, lens], [`${side} * cos(90 - min(fov, 359) / 2) * range`, `${lens} + sin(90 - min(fov, 359) / 2) * range`]] })
   return {
     kind,
     label,
@@ -93,7 +95,7 @@ function camera(kind: string, label: string, keywords: string, mount: Mount, fov
       { key: 'fov', label: 'View angle', type: 'number', default: fov, unit: 'angle' },
       { key: 'range', label: 'Range', type: 'number', default: 1500, unit: 'length' },
     ],
-    extra: [ray(1), ray(-1), { when: 'showView', dash: [120, 80], strokeWidth: 0.5, arc: { cx: 0, cy: lens, r: 'max(0, range)', from: '90 - min(max(fov, 1), 360) / 2', to: '90 + min(max(fov, 1), 360) / 2' } }],
+    extra: [ray(1), ray(-1), { when: 'showView', dash: [6, 4], strokeWidth: 0.5, arc: { cx: 0, cy: lens, r: 'max(0, range)', from: '90 - min(max(fov, 1), 360) / 2', to: '90 + min(max(fov, 1), 360) / 2' } }],
   }
 }
 
@@ -170,7 +172,7 @@ export const DEVICES: Device[] = [
 ]
 
 /** Small devices: drawn as a 300 mm symbol, as the built-in electrical ones are, whatever their size. */
-const SMALL = new Set('keystone wallplate cableentry termbox ap modem poe bulb relay smartplug voice display hub lock reader keypad alarmpanel siren actuator circuit'.split(' '))
+const SMALL = new Set('keystone wallplate cableentry termbox ap modem bulb relay smartplug display lock reader keypad alarmpanel siren actuator circuit'.split(' '))
 /** What is drawn without a frame round it. */
 const BARE = new Set(['bulb'])
 
@@ -201,7 +203,7 @@ function object(device: Device): Record<string, unknown> {
   // A camera is drawn by its own outline, in the 300 mm before its back.
   const cameraPen = pen(150, 150, onWall ? 150 : 0)
   const draw: Shape[] = CAMERAS[name]
-    ? [...CAMERAS[name](cameraPen), ...(device.extra ?? [])]
+    ? [...CAMERAS[name](cameraPen), ...(onWall ? [{ path: [[-90, 0], [90, 0]] }, { path: [[0, 0], [0, 25]] }] : []), ...(device.extra ?? [])]
     : [...(BARE.has(name) ? [] : [frame]), ...GLYPHS[name](p), ...(device.extra ?? [])]
 
   // In 3D: the thing at its real size. A wall one centred on its height (measured from 40 mm under it).
@@ -238,20 +240,35 @@ function object(device: Device): Record<string, unknown> {
   }
 }
 
+type Shown = { label: string; category: string; keywords: string; params: Param[]; ports?: { label: string }[] }
+
+/** Each language's texts for everything the objects show. A text with no entry is an error. */
+function translations(texts: string[]): Record<string, Record<string, string>> {
+  const said = [...new Set(texts)].filter((text) => !SAME.includes(text))
+  const missing = said.filter((text) => !Object.hasOwn(WORDS, text))
+  if (missing.length) throw new Error(`No translation for: ${missing.join(', ')}`)
+  return Object.fromEntries(LANGUAGES.map((language, i) => [language, Object.fromEntries(said.map((text) => [text, WORDS[text][i]]))]))
+}
+
 export function build() {
+  const name = 'HomeOS technology symbols'
+  const description = 'Network, cabling, camera, smart home, sensor, access, power and HVAC symbols with device records.'
+  const objects = DEVICES.map(object)
+  const texts = (objects as unknown as Shown[]).flatMap((o) => [o.label, o.category, o.keywords, ...o.params.flatMap((p) => [p.label, ...(p.options ?? [])]), ...(o.ports ?? []).map((p) => p.label)])
   return {
     format: 'opencalque-extension',
     formatVersion: 1,
     id: 'homeos.tech',
-    name: 'HomeOS technology symbols',
-    version: '0.2.0',
+    name,
+    version: '0.3.0',
     author: 'HomeOS Planner',
-    description: 'Network, cabling, camera, smart home, sensor, access, power and HVAC symbols with device records.',
-    objects: DEVICES.map(object),
+    description,
+    translations: translations([name, description, ...texts]),
+    objects,
   }
 }
 
-export const OUTPUT = fileURLToPath(new URL('./homeos-tech.json', import.meta.url))
+export const OUTPUT = fileURLToPath(new URL('../../packages/warehouse/extensions/homeos-tech.json', import.meta.url))
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(OUTPUT, JSON.stringify(build(), null, 1) + '\n')

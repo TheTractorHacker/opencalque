@@ -30,6 +30,12 @@ const NOT_AGAINST_WALLS: Record<string, string[]> = {
   'the structure': ['arch.lintel', 'arch.boxing', 'arch.column'],
   // An opening or a slot in a ceiling or a floor: where the pipes go through, not against a face.
   'in a ceiling or a floor': ['arch.slabopening'],
+  // The HomeOS devices with no wall of their own.
+  'on the ceiling (HomeOS)': ['tech.ap', 'tech.camera.dome', 'tech.camera.ptz', 'tech.bulb', 'tech.presence', 'tech.co', 'tech.supplyvent', 'tech.returnvent', 'tech.ceilingfan'],
+  // Put in a rack, on a shelf or a desk, or standing where there is room: placed where it is, not against a face.
+  'equipment in a rack, on a shelf or on the floor': ['tech.patchpanel', 'tech.router', 'tech.switch', 'tech.server', 'tech.rack', 'tech.nas', 'tech.poe', 'tech.nvr', 'tech.voice', 'tech.hub', 'tech.leak', 'tech.ups', 'tech.pdu', 'tech.battery', 'tech.portableac', 'tech.airhandler', 'tech.heater', 'tech.dehumidifier'],
+  // A raceway runs where it runs.
+  'a route': ['tech.conduit'],
 }
 
 /** What is fixed on a face and goes into the wall rather than out of it: drawn inside the wall, its back on the face. */

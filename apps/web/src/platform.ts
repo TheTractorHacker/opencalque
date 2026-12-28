@@ -1,6 +1,8 @@
+import type { EnergyPlusLink, HomeAssistantLink } from './platformHomeos'
 import type { UpdateState } from './updateState'
 
 export type { UpdateState }
+export type * from './platformHomeos'
 
 /**
  * Everything the editor needs from its host. The browser and the desktop shell each provide one;
@@ -27,6 +29,9 @@ export interface DialogLabels {
   connectDetail: string
   allow: string
   deny: string
+  /** Asked before a Home Assistant token may be sent to an address not on this computer; {url} is it. */
+  connectHome: string
+  connectHomeDetail: string
 }
 
 export interface Platform {
@@ -102,6 +107,13 @@ export interface Platform {
    * than in the window (`nativeMenu.ts`).
    */
   nativeMenu?: NativeMenu
+  /**
+   * Desktop only: reads Home Assistant, outside the page (a page would be refused by its CORS rules).
+   * Read only, at the one address saved; the token is handed over when typed and never read back.
+   */
+  homeAssistant?: HomeAssistantLink
+  /** Desktop only: runs the EnergyPlus program installed on this computer, picked by the person in a system dialog. */
+  energyPlus?: EnergyPlusLink
 }
 
 /** One line of a menu in the system's menu bar. */

@@ -79,6 +79,8 @@ export interface Prefs {
   dimensionMode: 'single' | 'line' | 'corners'
   /** Whether the Room divider tool draws straight dividers, one after the other, or one curving through the points clicked. */
   dividerShape: 'straight' | 'curved'
+  /** The type of the cable runs drawn next, one of `CABLE_TYPES` of HomeOS. */
+  cableType: string
   /** Whether the Curved line tool draws a curve through the points clicked, or one they pull, as CAD programs draw a spline by its control points (`smooth` true or 'spline'). */
   curveKind: 'through' | 'pulled'
   /** Whether exports and prints carry the marks drawn on the plan to work with (the eyes of viewpoints, the lines of views): the export window's Viewpoints and view lines. */
@@ -227,6 +229,7 @@ const DEFAULTS: Prefs = {
   filletPercent: true,
   dimensionMode: 'corners',
   dividerShape: 'straight',
+  cableType: 'Cat6',
   curveKind: 'through',
   exportMarks: false,
   pdfQuality: 'high',

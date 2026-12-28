@@ -516,7 +516,7 @@ export function exportJson(inventory: Inventory, options: ExportOptions = {}): s
 /**
  * A copy of a drawing for a client, and the operations that make it: the private fields are taken
  * off every parametric object (in components, placed or not), off any node carrying them as unknown
- * properties, and off saved tool settings. Names, texts, tables, `meta` and pictures are not looked at.
+ * properties, and off saved tool settings; a cable run loses its notes and its test's. Names, texts, tables, `meta` and pictures are not looked at.
  */
 export function redactDocument(doc: Document): { doc: Document; ops: Op[] } {
   const ops: Op[] = []
@@ -525,6 +525,10 @@ export function redactDocument(doc: Document): { doc: Document; ops: Op[] } {
   for (const node of Object.values(doc.nodes)) {
     const patch: Record<string, unknown> = Object.fromEntries(PRIVATE_FIELDS.filter((key) => key in node).map((key) => [key, null]))
     if (node.type === 'parametric' && has(node.props)) patch.props = without(node.props)
+    if (node.type === 'polyline' && node.cable && (node.cable.notes !== undefined || node.cable.testResult?.notes !== undefined)) {
+      const { notes: _, testResult, ...cable } = node.cable
+      patch.cable = { ...cable, ...(testResult ? { testResult: { result: testResult.result, ...(testResult.date === undefined ? {} : { date: testResult.date }) } } : {}) }
+    }
     if (Object.keys(patch).length > 0) ops.push({ op: 'update_node', id: node.id, patch })
   }
   for (const preset of Object.values(doc.presets ?? {})) {

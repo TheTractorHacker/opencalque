@@ -3,9 +3,1131 @@
  "formatVersion": 1,
  "id": "homeos.tech",
  "name": "HomeOS technology symbols",
- "version": "0.2.0",
+ "version": "0.3.0",
  "author": "HomeOS Planner",
  "description": "Network, cabling, camera, smart home, sensor, access, power and HVAC symbols with device records.",
+ "translations": {
+  "fr": {
+   "HomeOS technology symbols": "Symboles techniques HomeOS",
+   "Network, cabling, camera, smart home, sensor, access, power and HVAC symbols with device records.": "Symboles réseau, câblage, caméras, maison connectée, capteurs, accès, énergie et CVC, avec fiches d’appareil.",
+   "Keystone jack": "Embase keystone",
+   "Cabling": "Câblage",
+   "ethernet rj45 cat6 coax fiber jack": "ethernet rj45 cat6 coaxial fibre prise",
+   "Jack": "Connecteur",
+   "Coax": "Coaxial",
+   "Fiber": "Fibre",
+   "Audio": "Audio",
+   "Asset ID": "Identifiant",
+   "Brand": "Marque",
+   "Model": "Modèle",
+   "Status": "État",
+   "Planned": "Prévu",
+   "Installed": "Installé",
+   "As-built": "Tel que construit",
+   "Existing": "Existant",
+   "Retired": "Retiré",
+   "Verified": "Vérification",
+   "Unknown": "Inconnu",
+   "Measured": "Mesuré",
+   "Owner-reported": "Déclaré par le propriétaire",
+   "Estimated": "Estimé",
+   "Serial no.": "N° de série",
+   "Spec source": "Source des caractéristiques",
+   "Notes": "Notes",
+   "Wall plate": "Plaque murale",
+   "faceplate ethernet rj45 data outlet": "plaque ethernet rj45 prise informatique",
+   "Ports": "Ports",
+   "Cable entry": "Entrée de câble",
+   "penetration grommet demarc pass through": "traversée passe-câble démarcation",
+   "Patch panel": "Panneau de brassage",
+   "rack termination cat6": "baie raccordement cat6",
+   "Width": "Largeur",
+   "Depth": "Profondeur",
+   "Conduit": "Conduit",
+   "pipe raceway pathway": "tube goulotte cheminement",
+   "Low-voltage box": "Coffret courants faibles",
+   "junction termination structured media enclosure": "jonction terminaison coffret de communication",
+   "Router or gateway": "Routeur ou passerelle",
+   "Networking": "Réseau",
+   "firewall udm internet": "pare-feu udm internet",
+   "Protocol": "Protocole",
+   "Wired": "Filaire",
+   "Not applicable": "Sans objet",
+   "Power": "Alimentation",
+   "Mains": "Secteur",
+   "Low voltage": "Basse tension",
+   "Battery": "Pile",
+   "Not powered": "Non alimenté",
+   "Uplink": "Liaison montante",
+   "HA entity": "Entité HA",
+   "UniFi ID": "ID UniFi",
+   "IP address": "Adresse IP",
+   "MAC address": "Adresse MAC",
+   "Network switch": "Commutateur réseau",
+   "ethernet poe hub lan": "ethernet poe concentrateur lan",
+   "PoE watts": "Puissance PoE (W)",
+   "Wireless access point": "Point d’accès sans fil",
+   "ap wifi unifi radio": "wifi borne unifi radio",
+   "Server": "Serveur",
+   "computer proxmox host": "ordinateur proxmox hôte",
+   "Watts": "Watts",
+   "Equipment rack": "Baie informatique",
+   "cabinet network server": "armoire réseau serveur baie",
+   "Rack units": "Unités de baie (U)",
+   "storage disks backup": "stockage disques sauvegarde",
+   "ONT or modem": "ONT ou modem",
+   "fiber cable dsl internet isp": "fibre câble dsl internet fournisseur",
+   "PoE injector": "Injecteur PoE",
+   "power over ethernet": "alimentation par ethernet",
+   "Camera, fixed": "Caméra fixe",
+   "Surveillance": "Vidéosurveillance",
+   "cctv security surveillance protect": "vidéosurveillance sécurité protect",
+   "Show view": "Montrer le champ",
+   "View angle": "Angle de vue",
+   "Range": "Portée",
+   "Camera, dome": "Caméra dôme",
+   "Camera, bullet": "Caméra tube",
+   "cctv security surveillance protect outdoor": "vidéosurveillance sécurité extérieur protect",
+   "Camera, PTZ": "Caméra motorisée (PTZ)",
+   "cctv security surveillance pan tilt zoom": "vidéosurveillance sécurité motorisée zoom",
+   "Video recorder (NVR)": "Enregistreur vidéo (NVR)",
+   "recorder cctv protect storage": "enregistreur vidéo protect stockage",
+   "Smart bulb": "Ampoule connectée",
+   "Smart home": "Maison connectée",
+   "lamp light hue": "lampe lumière hue",
+   "Control": "Commande",
+   "Smart relay": "Module relais connecté",
+   "module shelly contactor circuit": "module shelly contacteur circuit",
+   "Smart plug": "Prise connectée",
+   "outlet socket energy": "prise socle énergie",
+   "Voice satellite": "Satellite vocal",
+   "smart speaker assistant microphone": "enceinte connectée assistant micro",
+   "Smart display": "Écran connecté",
+   "tablet dashboard panel screen": "tablette tableau de bord écran",
+   "Smart home hub": "Box domotique",
+   "coordinator zigbee home assistant bridge": "coordinateur zigbee home assistant passerelle",
+   "Contact sensor": "Capteur d’ouverture",
+   "Sensors": "Capteurs",
+   "door window open reed": "porte fenêtre ouverture reed",
+   "Presence sensor (mmWave)": "Capteur de présence (mmWave)",
+   "radar occupancy": "radar occupation",
+   "Climate sensor": "Capteur de climat",
+   "temperature humidity thermometer": "température humidité thermomètre",
+   "Measures": "Mesure",
+   "Temperature and humidity": "Température et humidité",
+   "Temperature": "Température",
+   "Humidity": "Humidité",
+   "Illuminance sensor": "Capteur de luminosité",
+   "light lux brightness": "lumière lux luminosité",
+   "Leak sensor": "Capteur de fuite d’eau",
+   "water flood": "eau inondation",
+   "CO or combination detector": "Détecteur de CO ou combiné",
+   "carbon monoxide smoke alarm": "monoxyde de carbone fumée alarme",
+   "Detects": "Détecte",
+   "Smoke and CO": "Fumée et CO",
+   "Vibration sensor": "Capteur de vibrations",
+   "shock tilt": "choc inclinaison",
+   "Smart lock": "Serrure connectée",
+   "Access and alarm": "Accès et alarme",
+   "deadbolt door": "verrou porte",
+   "Access reader": "Lecteur de badge",
+   "card nfc badge": "carte nfc badge",
+   "Keypad": "Clavier à code",
+   "code alarm pin": "code alarme pin",
+   "Alarm panel": "Centrale d’alarme",
+   "security intrusion control": "sécurité intrusion commande",
+   "Siren": "Sirène",
+   "alarm sounder strobe": "alarme avertisseur flash",
+   "Door actuator": "Motorisation de porte",
+   "opener strike garage motor": "ouvre-porte gâche garage moteur",
+   "Dedicated circuit": "Circuit dédié",
+   "breaker marker amp": "disjoncteur repère ampère",
+   "Circuit": "Circuit",
+   "Amps": "Ampères",
+   "Volts": "Volts",
+   "uninterruptible battery backup": "onduleur batterie de secours",
+   "power distribution strip rack": "multiprise distribution baie",
+   "Outlets": "Prises",
+   "Battery backup": "Batterie de secours",
+   "home battery storage": "batterie domestique stockage",
+   "Window air conditioner": "Climatiseur de fenêtre",
+   "HVAC": "CVC",
+   "ac cooling hvac": "clim climatisation froid cvc",
+   "Portable air conditioner": "Climatiseur mobile",
+   "Central air handler": "Centrale de traitement d’air",
+   "furnace hvac ahu": "chaudière à air cta cvc",
+   "Space heater": "Chauffage d’appoint",
+   "electric heating portable": "électrique chauffage portatif",
+   "Dehumidifier": "Déshumidificateur",
+   "humidity damp": "humidité moisissure",
+   "Supply vent": "Bouche de soufflage",
+   "register diffuser duct": "diffuseur soufflage gaine",
+   "Return vent": "Bouche de reprise",
+   "grille duct": "grille gaine",
+   "Ceiling fan": "Ventilateur de plafond",
+   "blades air": "pales air brasseur"
+  },
+  "es": {
+   "HomeOS technology symbols": "Símbolos tecnológicos HomeOS",
+   "Network, cabling, camera, smart home, sensor, access, power and HVAC symbols with device records.": "Símbolos de red, cableado, cámaras, hogar inteligente, sensores, accesos, energía y climatización, con fichas de dispositivo.",
+   "Keystone jack": "Conector keystone",
+   "Cabling": "Cableado",
+   "ethernet rj45 cat6 coax fiber jack": "ethernet rj45 cat6 coaxial fibra toma",
+   "Jack": "Conector",
+   "Coax": "Coaxial",
+   "Fiber": "Fibra",
+   "Audio": "Audio",
+   "Asset ID": "ID de activo",
+   "Brand": "Marca",
+   "Model": "Modelo",
+   "Status": "Estado",
+   "Planned": "Previsto",
+   "Installed": "Instalado",
+   "As-built": "Según obra",
+   "Existing": "Existente",
+   "Retired": "Retirado",
+   "Verified": "Verificado",
+   "Unknown": "Desconocido",
+   "Measured": "Medido",
+   "Owner-reported": "Indicado por el propietario",
+   "Estimated": "Estimado",
+   "Serial no.": "N.º de serie",
+   "Spec source": "Fuente de la especificación",
+   "Notes": "Notas",
+   "Wall plate": "Placa de pared",
+   "faceplate ethernet rj45 data outlet": "placa ethernet rj45 toma de datos",
+   "Ports": "Puertos",
+   "Cable entry": "Entrada de cable",
+   "penetration grommet demarc pass through": "pasamuros pasacables demarcación",
+   "Patch panel": "Panel de conexiones",
+   "rack termination cat6": "rack terminación cat6",
+   "Width": "Ancho",
+   "Depth": "Fondo",
+   "Conduit": "Canalización",
+   "pipe raceway pathway": "tubo canaleta recorrido",
+   "Low-voltage box": "Caja de baja tensión",
+   "junction termination structured media enclosure": "unión terminación caja de medios",
+   "Router or gateway": "Router o puerta de enlace",
+   "Networking": "Redes",
+   "firewall udm internet": "cortafuegos udm internet",
+   "Protocol": "Protocolo",
+   "Wired": "Cableado",
+   "Not applicable": "No aplica",
+   "Power": "Alimentación",
+   "Mains": "Red eléctrica",
+   "Low voltage": "Baja tensión",
+   "Battery": "Batería",
+   "Not powered": "Sin alimentación",
+   "Uplink": "Enlace ascendente",
+   "HA entity": "Entidad HA",
+   "UniFi ID": "ID de UniFi",
+   "IP address": "Dirección IP",
+   "MAC address": "Dirección MAC",
+   "Network switch": "Conmutador de red",
+   "ethernet poe hub lan": "ethernet poe concentrador lan",
+   "PoE watts": "Vatios PoE",
+   "Wireless access point": "Punto de acceso inalámbrico",
+   "ap wifi unifi radio": "wifi ap unifi antena",
+   "Server": "Servidor",
+   "computer proxmox host": "ordenador proxmox anfitrión",
+   "Watts": "Vatios",
+   "Equipment rack": "Armario rack",
+   "cabinet network server": "armario red servidor",
+   "Rack units": "Unidades de rack (U)",
+   "storage disks backup": "almacenamiento discos copia de seguridad",
+   "ONT or modem": "ONT o módem",
+   "fiber cable dsl internet isp": "fibra cable dsl internet proveedor",
+   "PoE injector": "Inyector PoE",
+   "power over ethernet": "alimentación por ethernet",
+   "Camera, fixed": "Cámara fija",
+   "Surveillance": "Videovigilancia",
+   "cctv security surveillance protect": "cctv seguridad vigilancia protect",
+   "Show view": "Mostrar campo de visión",
+   "View angle": "Ángulo de visión",
+   "Range": "Alcance",
+   "Camera, dome": "Cámara domo",
+   "Camera, bullet": "Cámara tipo bala",
+   "cctv security surveillance protect outdoor": "cctv seguridad vigilancia exterior protect",
+   "Camera, PTZ": "Cámara PTZ",
+   "cctv security surveillance pan tilt zoom": "cctv seguridad vigilancia giro inclinación zoom",
+   "Video recorder (NVR)": "Grabador de vídeo (NVR)",
+   "recorder cctv protect storage": "grabador cctv protect almacenamiento",
+   "Smart bulb": "Bombilla inteligente",
+   "Smart home": "Hogar inteligente",
+   "lamp light hue": "lámpara luz hue",
+   "Control": "Control",
+   "Smart relay": "Relé inteligente",
+   "module shelly contactor circuit": "módulo shelly contactor circuito",
+   "Smart plug": "Enchufe inteligente",
+   "outlet socket energy": "enchufe toma energía",
+   "Voice satellite": "Satélite de voz",
+   "smart speaker assistant microphone": "altavoz inteligente asistente micrófono",
+   "Smart display": "Pantalla inteligente",
+   "tablet dashboard panel screen": "tableta panel de control pantalla",
+   "Smart home hub": "Central domótica",
+   "coordinator zigbee home assistant bridge": "coordinador zigbee home assistant puente",
+   "Contact sensor": "Sensor de apertura",
+   "Sensors": "Sensores",
+   "door window open reed": "puerta ventana apertura reed",
+   "Presence sensor (mmWave)": "Sensor de presencia (mmWave)",
+   "radar occupancy": "radar ocupación",
+   "Climate sensor": "Sensor de clima",
+   "temperature humidity thermometer": "temperatura humedad termómetro",
+   "Measures": "Mide",
+   "Temperature and humidity": "Temperatura y humedad",
+   "Temperature": "Temperatura",
+   "Humidity": "Humedad",
+   "Illuminance sensor": "Sensor de iluminancia",
+   "light lux brightness": "luz lux brillo",
+   "Leak sensor": "Sensor de fugas",
+   "water flood": "agua inundación",
+   "CO or combination detector": "Detector de CO o combinado",
+   "carbon monoxide smoke alarm": "monóxido de carbono humo alarma",
+   "Detects": "Detecta",
+   "Smoke and CO": "Humo y CO",
+   "Vibration sensor": "Sensor de vibración",
+   "shock tilt": "golpe inclinación",
+   "Smart lock": "Cerradura inteligente",
+   "Access and alarm": "Acceso y alarma",
+   "deadbolt door": "cerrojo puerta",
+   "Access reader": "Lector de acceso",
+   "card nfc badge": "tarjeta nfc credencial",
+   "Keypad": "Teclado",
+   "code alarm pin": "código alarma pin",
+   "Alarm panel": "Central de alarma",
+   "security intrusion control": "seguridad intrusión control",
+   "Siren": "Sirena",
+   "alarm sounder strobe": "alarma avisador estrobo",
+   "Door actuator": "Actuador de puerta",
+   "opener strike garage motor": "abrepuertas cerradero garaje motor",
+   "Dedicated circuit": "Circuito dedicado",
+   "breaker marker amp": "disyuntor marca amperio",
+   "Circuit": "Circuito",
+   "Amps": "Amperios",
+   "Volts": "Voltios",
+   "uninterruptible battery backup": "sai batería de respaldo",
+   "power distribution strip rack": "regleta distribución rack",
+   "Outlets": "Tomas",
+   "Battery backup": "Batería de respaldo",
+   "home battery storage": "batería doméstica almacenamiento",
+   "Window air conditioner": "Aire acondicionado de ventana",
+   "HVAC": "Climatización",
+   "ac cooling hvac": "aire acondicionado frío climatización",
+   "Portable air conditioner": "Aire acondicionado portátil",
+   "Central air handler": "Unidad de tratamiento de aire",
+   "furnace hvac ahu": "horno climatización uta",
+   "Space heater": "Calefactor",
+   "electric heating portable": "eléctrico calefacción portátil",
+   "Dehumidifier": "Deshumidificador",
+   "humidity damp": "humedad",
+   "Supply vent": "Rejilla de impulsión",
+   "register diffuser duct": "difusor conducto",
+   "Return vent": "Rejilla de retorno",
+   "grille duct": "rejilla conducto",
+   "Ceiling fan": "Ventilador de techo",
+   "blades air": "aspas aire"
+  },
+  "de": {
+   "HomeOS technology symbols": "HomeOS-Techniksymbole",
+   "Network, cabling, camera, smart home, sensor, access, power and HVAC symbols with device records.": "Symbole für Netzwerk, Verkabelung, Kameras, Smart Home, Sensoren, Zutritt, Strom und HLK mit Geräteangaben.",
+   "Keystone jack": "Keystone-Modul",
+   "Cabling": "Verkabelung",
+   "ethernet rj45 cat6 coax fiber jack": "ethernet rj45 cat6 koax glasfaser buchse",
+   "Jack": "Buchse",
+   "Coax": "Koax",
+   "Fiber": "Glasfaser",
+   "Audio": "Audio",
+   "Asset ID": "Inventarnummer",
+   "Brand": "Marke",
+   "Model": "Modell",
+   "Status": "Status",
+   "Planned": "Geplant",
+   "Installed": "Installiert",
+   "As-built": "Wie gebaut",
+   "Existing": "Bestand",
+   "Retired": "Außer Betrieb",
+   "Verified": "Geprüft",
+   "Unknown": "Unbekannt",
+   "Measured": "Gemessen",
+   "Owner-reported": "Angabe des Eigentümers",
+   "Estimated": "Geschätzt",
+   "Serial no.": "Seriennr.",
+   "Spec source": "Quelle der Angaben",
+   "Notes": "Notizen",
+   "Wall plate": "Anschlussdose",
+   "faceplate ethernet rj45 data outlet": "blende ethernet rj45 datendose",
+   "Ports": "Ports",
+   "Cable entry": "Kabeldurchführung",
+   "penetration grommet demarc pass through": "durchführung kabeltülle übergabepunkt",
+   "Patch panel": "Patchfeld",
+   "rack termination cat6": "rack abschluss cat6",
+   "Width": "Breite",
+   "Depth": "Tiefe",
+   "Conduit": "Leerrohr",
+   "pipe raceway pathway": "rohr kabelkanal trasse",
+   "Low-voltage box": "Schwachstrom-Verteiler",
+   "junction termination structured media enclosure": "verbindung abschluss medienverteiler",
+   "Router or gateway": "Router oder Gateway",
+   "Networking": "Netzwerk",
+   "firewall udm internet": "firewall udm internet",
+   "Protocol": "Protokoll",
+   "Wired": "Kabelgebunden",
+   "Not applicable": "Nicht zutreffend",
+   "Power": "Stromversorgung",
+   "Mains": "Netzstrom",
+   "Low voltage": "Kleinspannung",
+   "Battery": "Batterie",
+   "Not powered": "Ohne Strom",
+   "Uplink": "Uplink",
+   "HA entity": "HA-Entität",
+   "UniFi ID": "UniFi-ID",
+   "IP address": "IP-Adresse",
+   "MAC address": "MAC-Adresse",
+   "Network switch": "Netzwerk-Switch",
+   "ethernet poe hub lan": "ethernet poe verteiler lan",
+   "PoE watts": "PoE-Leistung (W)",
+   "Wireless access point": "WLAN-Zugangspunkt",
+   "ap wifi unifi radio": "wlan ap unifi funk",
+   "Server": "Server",
+   "computer proxmox host": "rechner proxmox host",
+   "Watts": "Watt",
+   "Equipment rack": "Geräteschrank (Rack)",
+   "cabinet network server": "schrank netzwerk server",
+   "Rack units": "Höheneinheiten",
+   "storage disks backup": "speicher festplatten sicherung",
+   "ONT or modem": "ONT oder Modem",
+   "fiber cable dsl internet isp": "glasfaser kabel dsl internet anbieter",
+   "PoE injector": "PoE-Injektor",
+   "power over ethernet": "strom über ethernet",
+   "Camera, fixed": "Feste Kamera",
+   "Surveillance": "Videoüberwachung",
+   "cctv security surveillance protect": "cctv sicherheit überwachung protect",
+   "Show view": "Sichtfeld zeigen",
+   "View angle": "Blickwinkel",
+   "Range": "Reichweite",
+   "Camera, dome": "Dome-Kamera",
+   "Camera, bullet": "Bullet-Kamera",
+   "cctv security surveillance protect outdoor": "cctv sicherheit überwachung außen protect",
+   "Camera, PTZ": "PTZ-Kamera",
+   "cctv security surveillance pan tilt zoom": "cctv sicherheit überwachung schwenken neigen zoom",
+   "Video recorder (NVR)": "Videorekorder (NVR)",
+   "recorder cctv protect storage": "rekorder cctv protect speicher",
+   "Smart bulb": "Smarte Glühlampe",
+   "Smart home": "Smart Home",
+   "lamp light hue": "lampe licht hue",
+   "Control": "Steuerung",
+   "Smart relay": "Smart-Relais",
+   "module shelly contactor circuit": "modul shelly schütz stromkreis",
+   "Smart plug": "Smarte Steckdose",
+   "outlet socket energy": "steckdose energie",
+   "Voice satellite": "Sprachsatellit",
+   "smart speaker assistant microphone": "smarter lautsprecher assistent mikrofon",
+   "Smart display": "Smart-Display",
+   "tablet dashboard panel screen": "tablet übersicht panel bildschirm",
+   "Smart home hub": "Smart-Home-Zentrale",
+   "coordinator zigbee home assistant bridge": "koordinator zigbee home assistant brücke",
+   "Contact sensor": "Kontaktsensor",
+   "Sensors": "Sensoren",
+   "door window open reed": "tür fenster offen reed",
+   "Presence sensor (mmWave)": "Präsenzsensor (mmWave)",
+   "radar occupancy": "radar anwesenheit",
+   "Climate sensor": "Klimasensor",
+   "temperature humidity thermometer": "temperatur feuchte thermometer",
+   "Measures": "Misst",
+   "Temperature and humidity": "Temperatur und Feuchte",
+   "Temperature": "Temperatur",
+   "Humidity": "Feuchte",
+   "Illuminance sensor": "Helligkeitssensor",
+   "light lux brightness": "licht lux helligkeit",
+   "Leak sensor": "Wassermelder",
+   "water flood": "wasser überschwemmung",
+   "CO or combination detector": "CO- oder Kombimelder",
+   "carbon monoxide smoke alarm": "kohlenmonoxid rauch alarm",
+   "Detects": "Erkennt",
+   "Smoke and CO": "Rauch und CO",
+   "Vibration sensor": "Erschütterungssensor",
+   "shock tilt": "stoß neigung",
+   "Smart lock": "Smartes Türschloss",
+   "Access and alarm": "Zutritt und Alarm",
+   "deadbolt door": "riegel tür",
+   "Access reader": "Zutrittsleser",
+   "card nfc badge": "karte nfc ausweis",
+   "Keypad": "Codetastatur",
+   "code alarm pin": "code alarm pin",
+   "Alarm panel": "Alarmzentrale",
+   "security intrusion control": "sicherheit einbruch steuerung",
+   "Siren": "Sirene",
+   "alarm sounder strobe": "alarm signalgeber blitz",
+   "Door actuator": "Türantrieb",
+   "opener strike garage motor": "öffner schließblech garage motor",
+   "Dedicated circuit": "Eigener Stromkreis",
+   "breaker marker amp": "sicherung markierung ampere",
+   "Circuit": "Stromkreis",
+   "Amps": "Ampere",
+   "Volts": "Volt",
+   "uninterruptible battery backup": "usv batterie notstrom",
+   "power distribution strip rack": "steckdosenleiste verteilung rack",
+   "Outlets": "Steckplätze",
+   "Battery backup": "Batteriespeicher",
+   "home battery storage": "hausbatterie speicher",
+   "Window air conditioner": "Fensterklimagerät",
+   "HVAC": "Heizung, Lüftung, Klima",
+   "ac cooling hvac": "klima kühlung hlk",
+   "Portable air conditioner": "Mobiles Klimagerät",
+   "Central air handler": "Zentrales Lüftungsgerät",
+   "furnace hvac ahu": "ofen hlk lüftungsgerät",
+   "Space heater": "Heizlüfter",
+   "electric heating portable": "elektrisch heizung tragbar",
+   "Dehumidifier": "Luftentfeuchter",
+   "humidity damp": "feuchte nässe",
+   "Supply vent": "Zuluftauslass",
+   "register diffuser duct": "auslass diffusor kanal",
+   "Return vent": "Abluftgitter",
+   "grille duct": "gitter kanal",
+   "Ceiling fan": "Deckenventilator",
+   "blades air": "flügel luft"
+  },
+  "zh": {
+   "HomeOS technology symbols": "HomeOS 技术符号",
+   "Network, cabling, camera, smart home, sensor, access, power and HVAC symbols with device records.": "网络、布线、摄像头、智能家居、传感器、门禁、电源和暖通空调符号，附设备记录。",
+   "Keystone jack": "Keystone 模块",
+   "Cabling": "布线",
+   "ethernet rj45 cat6 coax fiber jack": "以太网 rj45 cat6 同轴 光纤 插口",
+   "Jack": "接口",
+   "Coax": "同轴",
+   "Fiber": "光纤",
+   "Audio": "音频",
+   "Asset ID": "资产编号",
+   "Brand": "品牌",
+   "Model": "型号",
+   "Status": "状态",
+   "Planned": "计划中",
+   "Installed": "已安装",
+   "As-built": "竣工",
+   "Existing": "现有",
+   "Retired": "已停用",
+   "Verified": "核实方式",
+   "Unknown": "未知",
+   "Measured": "已测量",
+   "Owner-reported": "业主提供",
+   "Estimated": "估算",
+   "Serial no.": "序列号",
+   "Spec source": "规格来源",
+   "Notes": "备注",
+   "Wall plate": "墙面面板",
+   "faceplate ethernet rj45 data outlet": "面板 以太网 rj45 信息插座",
+   "Ports": "端口数",
+   "Cable entry": "电缆入口",
+   "penetration grommet demarc pass through": "穿墙 护线圈 分界点",
+   "Patch panel": "配线架",
+   "rack termination cat6": "机柜 端接 cat6",
+   "Width": "宽度",
+   "Depth": "深度",
+   "Conduit": "线管",
+   "pipe raceway pathway": "管道 线槽 路径",
+   "Low-voltage box": "弱电箱",
+   "junction termination structured media enclosure": "接线 端接 多媒体箱",
+   "Router or gateway": "路由器或网关",
+   "Networking": "网络",
+   "firewall udm internet": "防火墙 udm 互联网",
+   "Protocol": "协议",
+   "Wired": "有线",
+   "Not applicable": "不适用",
+   "Power": "电源",
+   "Mains": "市电",
+   "Low voltage": "低压",
+   "Battery": "电池",
+   "Not powered": "无需供电",
+   "Uplink": "上联",
+   "HA entity": "HA 实体",
+   "UniFi ID": "UniFi ID",
+   "IP address": "IP 地址",
+   "MAC address": "MAC 地址",
+   "Network switch": "网络交换机",
+   "ethernet poe hub lan": "以太网 poe 集线器 局域网",
+   "PoE watts": "PoE 功率（瓦）",
+   "Wireless access point": "无线接入点",
+   "ap wifi unifi radio": "wifi 无线 ap unifi",
+   "Server": "服务器",
+   "computer proxmox host": "计算机 proxmox 主机",
+   "Watts": "瓦特",
+   "Equipment rack": "设备机柜",
+   "cabinet network server": "机柜 网络 服务器",
+   "Rack units": "机架单元（U）",
+   "storage disks backup": "存储 硬盘 备份",
+   "ONT or modem": "光猫或调制解调器",
+   "fiber cable dsl internet isp": "光纤 有线 dsl 互联网 运营商",
+   "PoE injector": "PoE 供电器",
+   "power over ethernet": "以太网供电",
+   "Camera, fixed": "固定摄像机",
+   "Surveillance": "视频监控",
+   "cctv security surveillance protect": "监控 安防 protect",
+   "Show view": "显示视野",
+   "View angle": "视角",
+   "Range": "距离范围",
+   "Camera, dome": "半球摄像机",
+   "Camera, bullet": "枪式摄像机",
+   "cctv security surveillance protect outdoor": "监控 安防 室外 protect",
+   "Camera, PTZ": "云台摄像机",
+   "cctv security surveillance pan tilt zoom": "监控 安防 云台 变焦",
+   "Video recorder (NVR)": "网络录像机（NVR）",
+   "recorder cctv protect storage": "录像机 监控 protect 存储",
+   "Smart bulb": "智能灯泡",
+   "Smart home": "智能家居",
+   "lamp light hue": "灯 照明 hue",
+   "Control": "控制",
+   "Smart relay": "智能继电器",
+   "module shelly contactor circuit": "模块 shelly 接触器 回路",
+   "Smart plug": "智能插座",
+   "outlet socket energy": "插座 电量",
+   "Voice satellite": "语音卫星",
+   "smart speaker assistant microphone": "智能音箱 语音助手 麦克风",
+   "Smart display": "智能屏",
+   "tablet dashboard panel screen": "平板 仪表盘 屏幕",
+   "Smart home hub": "智能家居网关",
+   "coordinator zigbee home assistant bridge": "协调器 zigbee home assistant 桥接",
+   "Contact sensor": "门窗传感器",
+   "Sensors": "传感器",
+   "door window open reed": "门 窗 开合 干簧管",
+   "Presence sensor (mmWave)": "人体存在传感器（毫米波）",
+   "radar occupancy": "雷达 占用",
+   "Climate sensor": "温湿度传感器",
+   "temperature humidity thermometer": "温度 湿度 温度计",
+   "Measures": "测量内容",
+   "Temperature and humidity": "温度和湿度",
+   "Temperature": "温度",
+   "Humidity": "湿度",
+   "Illuminance sensor": "光照传感器",
+   "light lux brightness": "光 lux 亮度",
+   "Leak sensor": "漏水传感器",
+   "water flood": "水 浸水",
+   "CO or combination detector": "一氧化碳或复合探测器",
+   "carbon monoxide smoke alarm": "一氧化碳 烟雾 报警",
+   "Detects": "探测",
+   "Smoke and CO": "烟雾和一氧化碳",
+   "Vibration sensor": "振动传感器",
+   "shock tilt": "冲击 倾斜",
+   "Smart lock": "智能门锁",
+   "Access and alarm": "门禁与报警",
+   "deadbolt door": "门锁 门",
+   "Access reader": "门禁读卡器",
+   "card nfc badge": "卡 nfc 工牌",
+   "Keypad": "密码键盘",
+   "code alarm pin": "密码 报警 pin",
+   "Alarm panel": "报警主机",
+   "security intrusion control": "安防 入侵 控制",
+   "Siren": "警笛",
+   "alarm sounder strobe": "报警 蜂鸣器 闪灯",
+   "Door actuator": "门执行器",
+   "opener strike garage motor": "开门器 电锁口 车库 电机",
+   "Dedicated circuit": "专用回路",
+   "breaker marker amp": "断路器 标记 安培",
+   "Circuit": "回路",
+   "Amps": "安培",
+   "Volts": "伏特",
+   "uninterruptible battery backup": "不间断电源 电池",
+   "power distribution strip rack": "电源分配 插排 机柜",
+   "Outlets": "插口数",
+   "Battery backup": "备用电池",
+   "home battery storage": "家用电池 储能",
+   "Window air conditioner": "窗式空调",
+   "HVAC": "暖通空调",
+   "ac cooling hvac": "空调 制冷 暖通",
+   "Portable air conditioner": "移动空调",
+   "Central air handler": "中央空气处理机",
+   "furnace hvac ahu": "热风炉 暖通 空气处理",
+   "Space heater": "取暖器",
+   "electric heating portable": "电暖 便携",
+   "Dehumidifier": "除湿机",
+   "humidity damp": "湿度 潮湿",
+   "Supply vent": "送风口",
+   "register diffuser duct": "风口 散流器 风管",
+   "Return vent": "回风口",
+   "grille duct": "格栅 风管",
+   "Ceiling fan": "吊扇",
+   "blades air": "扇叶 风"
+  },
+  "ja": {
+   "HomeOS technology symbols": "HomeOS 機器シンボル",
+   "Network, cabling, camera, smart home, sensor, access, power and HVAC symbols with device records.": "ネットワーク、配線、カメラ、スマートホーム、センサー、入退室、電源、空調のシンボル（機器情報付き）。",
+   "Keystone jack": "キーストンジャック",
+   "Cabling": "配線",
+   "ethernet rj45 cat6 coax fiber jack": "lan rj45 cat6 同軸 光 ジャック",
+   "Jack": "ジャック",
+   "Coax": "同軸",
+   "Fiber": "光ファイバー",
+   "Audio": "音声",
+   "Asset ID": "資産番号",
+   "Brand": "メーカー",
+   "Model": "型番",
+   "Status": "状態",
+   "Planned": "予定",
+   "Installed": "設置済み",
+   "As-built": "竣工",
+   "Existing": "既存",
+   "Retired": "撤去",
+   "Verified": "確認方法",
+   "Unknown": "不明",
+   "Measured": "実測",
+   "Owner-reported": "所有者の申告",
+   "Estimated": "推定",
+   "Serial no.": "シリアル番号",
+   "Spec source": "仕様の出典",
+   "Notes": "メモ",
+   "Wall plate": "コンセントプレート",
+   "faceplate ethernet rj45 data outlet": "プレート lan rj45 情報コンセント",
+   "Ports": "ポート数",
+   "Cable entry": "ケーブル引込口",
+   "penetration grommet demarc pass through": "貫通 グロメット 責任分界点",
+   "Patch panel": "パッチパネル",
+   "rack termination cat6": "ラック 成端 cat6",
+   "Width": "幅",
+   "Depth": "奥行き",
+   "Conduit": "電線管",
+   "pipe raceway pathway": "管 ダクト 経路",
+   "Low-voltage box": "弱電ボックス",
+   "junction termination structured media enclosure": "接続 成端 情報分電盤",
+   "Router or gateway": "ルーター・ゲートウェイ",
+   "Networking": "ネットワーク",
+   "firewall udm internet": "ファイアウォール udm インターネット",
+   "Protocol": "プロトコル",
+   "Wired": "有線",
+   "Not applicable": "該当なし",
+   "Power": "電源",
+   "Mains": "商用電源",
+   "Low voltage": "低電圧",
+   "Battery": "電池",
+   "Not powered": "電源不要",
+   "Uplink": "上位接続",
+   "HA entity": "HAエンティティ",
+   "UniFi ID": "UniFi ID",
+   "IP address": "IPアドレス",
+   "MAC address": "MACアドレス",
+   "Network switch": "ネットワークスイッチ",
+   "ethernet poe hub lan": "イーサネット poe ハブ lan",
+   "PoE watts": "PoE電力（W）",
+   "Wireless access point": "無線アクセスポイント",
+   "ap wifi unifi radio": "wifi 無線 ap unifi",
+   "Server": "サーバー",
+   "computer proxmox host": "コンピューター proxmox ホスト",
+   "Watts": "ワット",
+   "Equipment rack": "機器ラック",
+   "cabinet network server": "キャビネット ネットワーク サーバー",
+   "Rack units": "ラックユニット（U）",
+   "storage disks backup": "ストレージ ディスク バックアップ",
+   "ONT or modem": "ONU・モデム",
+   "fiber cable dsl internet isp": "光回線 ケーブル dsl インターネット プロバイダー",
+   "PoE injector": "PoEインジェクター",
+   "power over ethernet": "lan給電",
+   "Camera, fixed": "固定カメラ",
+   "Surveillance": "監視カメラ",
+   "cctv security surveillance protect": "監視 防犯 protect",
+   "Show view": "視野を表示",
+   "View angle": "画角",
+   "Range": "範囲",
+   "Camera, dome": "ドーム型カメラ",
+   "Camera, bullet": "バレット型カメラ",
+   "cctv security surveillance protect outdoor": "監視 防犯 屋外 protect",
+   "Camera, PTZ": "PTZカメラ",
+   "cctv security surveillance pan tilt zoom": "監視 防犯 首振り ズーム",
+   "Video recorder (NVR)": "ネットワークレコーダー（NVR）",
+   "recorder cctv protect storage": "録画機 監視 protect 保存",
+   "Smart bulb": "スマート電球",
+   "Smart home": "スマートホーム",
+   "lamp light hue": "ランプ 照明 hue",
+   "Control": "制御",
+   "Smart relay": "スマートリレー",
+   "module shelly contactor circuit": "モジュール shelly 接触器 回路",
+   "Smart plug": "スマートプラグ",
+   "outlet socket energy": "コンセント 電力量",
+   "Voice satellite": "音声サテライト",
+   "smart speaker assistant microphone": "スマートスピーカー アシスタント マイク",
+   "Smart display": "スマートディスプレイ",
+   "tablet dashboard panel screen": "タブレット ダッシュボード 画面",
+   "Smart home hub": "スマートホームハブ",
+   "coordinator zigbee home assistant bridge": "コーディネーター zigbee home assistant ブリッジ",
+   "Contact sensor": "開閉センサー",
+   "Sensors": "センサー",
+   "door window open reed": "ドア 窓 開閉 リード",
+   "Presence sensor (mmWave)": "在室センサー（ミリ波）",
+   "radar occupancy": "レーダー 在室",
+   "Climate sensor": "温湿度センサー",
+   "temperature humidity thermometer": "温度 湿度 温度計",
+   "Measures": "測定項目",
+   "Temperature and humidity": "温度と湿度",
+   "Temperature": "温度",
+   "Humidity": "湿度",
+   "Illuminance sensor": "照度センサー",
+   "light lux brightness": "光 ルクス 明るさ",
+   "Leak sensor": "漏水センサー",
+   "water flood": "水 浸水",
+   "CO or combination detector": "CO・複合警報器",
+   "carbon monoxide smoke alarm": "一酸化炭素 煙 警報",
+   "Detects": "検知対象",
+   "Smoke and CO": "煙とCO",
+   "Vibration sensor": "振動センサー",
+   "shock tilt": "衝撃 傾き",
+   "Smart lock": "スマートロック",
+   "Access and alarm": "入退室と警報",
+   "deadbolt door": "鍵 ドア",
+   "Access reader": "カードリーダー",
+   "card nfc badge": "カード nfc 社員証",
+   "Keypad": "キーパッド",
+   "code alarm pin": "暗証番号 警報 pin",
+   "Alarm panel": "警報制御盤",
+   "security intrusion control": "防犯 侵入 制御",
+   "Siren": "サイレン",
+   "alarm sounder strobe": "警報 ブザー フラッシュ",
+   "Door actuator": "ドア開閉装置",
+   "opener strike garage motor": "オープナー 電気錠 ガレージ モーター",
+   "Dedicated circuit": "専用回路",
+   "breaker marker amp": "ブレーカー 目印 アンペア",
+   "Circuit": "回路",
+   "Amps": "アンペア",
+   "Volts": "ボルト",
+   "uninterruptible battery backup": "無停電電源 バッテリー",
+   "power distribution strip rack": "電源分配 タップ ラック",
+   "Outlets": "差込口数",
+   "Battery backup": "蓄電池",
+   "home battery storage": "家庭用蓄電池 蓄電",
+   "Window air conditioner": "窓用エアコン",
+   "HVAC": "空調設備",
+   "ac cooling hvac": "エアコン 冷房 空調",
+   "Portable air conditioner": "ポータブルエアコン",
+   "Central air handler": "中央空調機",
+   "furnace hvac ahu": "暖房炉 空調 ahu",
+   "Space heater": "小型ヒーター",
+   "electric heating portable": "電気 暖房 持ち運び",
+   "Dehumidifier": "除湿機",
+   "humidity damp": "湿度 湿気",
+   "Supply vent": "給気口",
+   "register diffuser duct": "吹出口 ディフューザー ダクト",
+   "Return vent": "還気口",
+   "grille duct": "ガラリ ダクト",
+   "Ceiling fan": "シーリングファン",
+   "blades air": "羽根 送風"
+  },
+  "ko": {
+   "HomeOS technology symbols": "HomeOS 기술 기호",
+   "Network, cabling, camera, smart home, sensor, access, power and HVAC symbols with device records.": "네트워크, 배선, 카메라, 스마트 홈, 센서, 출입, 전원, 냉난방 기호와 장치 정보.",
+   "Keystone jack": "키스톤 잭",
+   "Cabling": "배선",
+   "ethernet rj45 cat6 coax fiber jack": "이더넷 rj45 cat6 동축 광 잭",
+   "Jack": "잭",
+   "Coax": "동축",
+   "Fiber": "광섬유",
+   "Audio": "오디오",
+   "Asset ID": "자산 ID",
+   "Brand": "브랜드",
+   "Model": "모델",
+   "Status": "상태",
+   "Planned": "계획",
+   "Installed": "설치됨",
+   "As-built": "준공",
+   "Existing": "기존",
+   "Retired": "폐기",
+   "Verified": "확인 방식",
+   "Unknown": "알 수 없음",
+   "Measured": "실측",
+   "Owner-reported": "소유자 제공",
+   "Estimated": "추정",
+   "Serial no.": "일련번호",
+   "Spec source": "사양 출처",
+   "Notes": "메모",
+   "Wall plate": "벽면 플레이트",
+   "faceplate ethernet rj45 data outlet": "플레이트 이더넷 rj45 데이터 콘센트",
+   "Ports": "포트 수",
+   "Cable entry": "케이블 인입구",
+   "penetration grommet demarc pass through": "관통 그로밋 분계점",
+   "Patch panel": "패치 패널",
+   "rack termination cat6": "랙 성단 cat6",
+   "Width": "너비",
+   "Depth": "깊이",
+   "Conduit": "배관",
+   "pipe raceway pathway": "관 덕트 경로",
+   "Low-voltage box": "약전함",
+   "junction termination structured media enclosure": "접속 성단 단자함",
+   "Router or gateway": "라우터 또는 게이트웨이",
+   "Networking": "네트워크",
+   "firewall udm internet": "방화벽 udm 인터넷",
+   "Protocol": "프로토콜",
+   "Wired": "유선",
+   "Not applicable": "해당 없음",
+   "Power": "전원",
+   "Mains": "상용 전원",
+   "Low voltage": "저전압",
+   "Battery": "배터리",
+   "Not powered": "전원 없음",
+   "Uplink": "업링크",
+   "HA entity": "HA 엔티티",
+   "UniFi ID": "UniFi ID",
+   "IP address": "IP 주소",
+   "MAC address": "MAC 주소",
+   "Network switch": "네트워크 스위치",
+   "ethernet poe hub lan": "이더넷 poe 허브 lan",
+   "PoE watts": "PoE 전력(W)",
+   "Wireless access point": "무선 액세스 포인트",
+   "ap wifi unifi radio": "와이파이 무선 ap unifi",
+   "Server": "서버",
+   "computer proxmox host": "컴퓨터 proxmox 호스트",
+   "Watts": "와트",
+   "Equipment rack": "장비 랙",
+   "cabinet network server": "캐비닛 네트워크 서버",
+   "Rack units": "랙 유닛(U)",
+   "storage disks backup": "저장 디스크 백업",
+   "ONT or modem": "ONT 또는 모뎀",
+   "fiber cable dsl internet isp": "광 케이블 dsl 인터넷 통신사",
+   "PoE injector": "PoE 인젝터",
+   "power over ethernet": "이더넷 전원 공급",
+   "Camera, fixed": "고정 카메라",
+   "Surveillance": "영상 감시",
+   "cctv security surveillance protect": "cctv 보안 감시 protect",
+   "Show view": "시야 표시",
+   "View angle": "화각",
+   "Range": "범위",
+   "Camera, dome": "돔 카메라",
+   "Camera, bullet": "불릿 카메라",
+   "cctv security surveillance protect outdoor": "cctv 보안 감시 실외 protect",
+   "Camera, PTZ": "PTZ 카메라",
+   "cctv security surveillance pan tilt zoom": "cctv 보안 감시 회전 줌",
+   "Video recorder (NVR)": "영상 녹화기(NVR)",
+   "recorder cctv protect storage": "녹화기 cctv protect 저장",
+   "Smart bulb": "스마트 전구",
+   "Smart home": "스마트 홈",
+   "lamp light hue": "램프 조명 hue",
+   "Control": "제어",
+   "Smart relay": "스마트 릴레이",
+   "module shelly contactor circuit": "모듈 shelly 접촉기 회로",
+   "Smart plug": "스마트 플러그",
+   "outlet socket energy": "콘센트 전력량",
+   "Voice satellite": "음성 위성 장치",
+   "smart speaker assistant microphone": "스마트 스피커 어시스턴트 마이크",
+   "Smart display": "스마트 디스플레이",
+   "tablet dashboard panel screen": "태블릿 대시보드 화면",
+   "Smart home hub": "스마트 홈 허브",
+   "coordinator zigbee home assistant bridge": "코디네이터 zigbee home assistant 브리지",
+   "Contact sensor": "개폐 센서",
+   "Sensors": "센서",
+   "door window open reed": "문 창문 열림 리드",
+   "Presence sensor (mmWave)": "재실 센서(mmWave)",
+   "radar occupancy": "레이더 점유",
+   "Climate sensor": "온습도 센서",
+   "temperature humidity thermometer": "온도 습도 온도계",
+   "Measures": "측정 항목",
+   "Temperature and humidity": "온도 및 습도",
+   "Temperature": "온도",
+   "Humidity": "습도",
+   "Illuminance sensor": "조도 센서",
+   "light lux brightness": "빛 lux 밝기",
+   "Leak sensor": "누수 센서",
+   "water flood": "물 침수",
+   "CO or combination detector": "일산화탄소·복합 감지기",
+   "carbon monoxide smoke alarm": "일산화탄소 연기 경보",
+   "Detects": "감지 대상",
+   "Smoke and CO": "연기 및 CO",
+   "Vibration sensor": "진동 센서",
+   "shock tilt": "충격 기울기",
+   "Smart lock": "스마트 도어록",
+   "Access and alarm": "출입 및 경보",
+   "deadbolt door": "잠금 문",
+   "Access reader": "출입 리더기",
+   "card nfc badge": "카드 nfc 출입증",
+   "Keypad": "키패드",
+   "code alarm pin": "비밀번호 경보 pin",
+   "Alarm panel": "경보 제어반",
+   "security intrusion control": "보안 침입 제어",
+   "Siren": "사이렌",
+   "alarm sounder strobe": "경보 경광등",
+   "Door actuator": "도어 액추에이터",
+   "opener strike garage motor": "개폐기 전기정 차고 모터",
+   "Dedicated circuit": "전용 회로",
+   "breaker marker amp": "차단기 표시 암페어",
+   "Circuit": "회로",
+   "Amps": "암페어",
+   "Volts": "볼트",
+   "uninterruptible battery backup": "무정전 전원 배터리",
+   "power distribution strip rack": "전원 분배 멀티탭 랙",
+   "Outlets": "콘센트 수",
+   "Battery backup": "백업 배터리",
+   "home battery storage": "가정용 배터리 저장",
+   "Window air conditioner": "창문형 에어컨",
+   "HVAC": "냉난방 공조",
+   "ac cooling hvac": "에어컨 냉방 공조",
+   "Portable air conditioner": "이동식 에어컨",
+   "Central air handler": "중앙 공기 처리기",
+   "furnace hvac ahu": "난방로 공조 ahu",
+   "Space heater": "이동식 난방기",
+   "electric heating portable": "전기 난방 이동식",
+   "Dehumidifier": "제습기",
+   "humidity damp": "습도 습기",
+   "Supply vent": "급기구",
+   "register diffuser duct": "디퓨저 덕트",
+   "Return vent": "환기 흡입구",
+   "grille duct": "그릴 덕트",
+   "Ceiling fan": "천장 선풍기",
+   "blades air": "날개 바람"
+  },
+  "tr": {
+   "HomeOS technology symbols": "HomeOS teknoloji sembolleri",
+   "Network, cabling, camera, smart home, sensor, access, power and HVAC symbols with device records.": "Cihaz kayıtlarıyla ağ, kablolama, kamera, akıllı ev, sensör, erişim, güç ve iklimlendirme sembolleri.",
+   "Keystone jack": "Keystone jak",
+   "Cabling": "Kablolama",
+   "ethernet rj45 cat6 coax fiber jack": "ethernet rj45 cat6 koaksiyel fiber jak",
+   "Jack": "Jak",
+   "Coax": "Koaksiyel",
+   "Fiber": "Fiber",
+   "Audio": "Ses",
+   "Asset ID": "Demirbaş no.",
+   "Brand": "Marka",
+   "Model": "Model",
+   "Status": "Durum",
+   "Planned": "Planlanan",
+   "Installed": "Kurulu",
+   "As-built": "Yapıldığı gibi",
+   "Existing": "Mevcut",
+   "Retired": "Kaldırıldı",
+   "Verified": "Doğrulama",
+   "Unknown": "Bilinmiyor",
+   "Measured": "Ölçüldü",
+   "Owner-reported": "Sahibinin bildirimi",
+   "Estimated": "Tahmini",
+   "Serial no.": "Seri no.",
+   "Spec source": "Özellik kaynağı",
+   "Notes": "Notlar",
+   "Wall plate": "Duvar plakası",
+   "faceplate ethernet rj45 data outlet": "kapak ethernet rj45 veri prizi",
+   "Ports": "Port sayısı",
+   "Cable entry": "Kablo girişi",
+   "penetration grommet demarc pass through": "geçiş kablo rakoru sınır noktası",
+   "Patch panel": "Patch paneli",
+   "rack termination cat6": "kabin sonlandırma cat6",
+   "Width": "Genişlik",
+   "Depth": "Derinlik",
+   "Conduit": "Kablo borusu",
+   "pipe raceway pathway": "boru kanal güzergah",
+   "Low-voltage box": "Zayıf akım kutusu",
+   "junction termination structured media enclosure": "ek sonlandırma medya kutusu",
+   "Router or gateway": "Yönlendirici veya ağ geçidi",
+   "Networking": "Ağ",
+   "firewall udm internet": "güvenlik duvarı udm internet",
+   "Protocol": "Protokol",
+   "Wired": "Kablolu",
+   "Not applicable": "Geçerli değil",
+   "Power": "Güç",
+   "Mains": "Şebeke",
+   "Low voltage": "Alçak gerilim",
+   "Battery": "Pil",
+   "Not powered": "Güçsüz",
+   "Uplink": "Üst bağlantı",
+   "HA entity": "HA varlığı",
+   "UniFi ID": "UniFi kimliği",
+   "IP address": "IP adresi",
+   "MAC address": "MAC adresi",
+   "Network switch": "Ağ anahtarı",
+   "ethernet poe hub lan": "ethernet poe dağıtıcı lan",
+   "PoE watts": "PoE gücü (W)",
+   "Wireless access point": "Kablosuz erişim noktası",
+   "ap wifi unifi radio": "wifi ap unifi kablosuz",
+   "Server": "Sunucu",
+   "computer proxmox host": "bilgisayar proxmox ana makine",
+   "Watts": "Watt",
+   "Equipment rack": "Ekipman kabini",
+   "cabinet network server": "kabin ağ sunucu",
+   "Rack units": "Kabin birimi (U)",
+   "storage disks backup": "depolama disk yedek",
+   "ONT or modem": "ONT veya modem",
+   "fiber cable dsl internet isp": "fiber kablo dsl internet sağlayıcı",
+   "PoE injector": "PoE enjektörü",
+   "power over ethernet": "ethernet üzerinden güç",
+   "Camera, fixed": "Sabit kamera",
+   "Surveillance": "Güvenlik kamerası",
+   "cctv security surveillance protect": "cctv güvenlik izleme protect",
+   "Show view": "Görüş alanını göster",
+   "View angle": "Görüş açısı",
+   "Range": "Menzil",
+   "Camera, dome": "Dome kamera",
+   "Camera, bullet": "Bullet kamera",
+   "cctv security surveillance protect outdoor": "cctv güvenlik izleme dış mekan protect",
+   "Camera, PTZ": "PTZ kamera",
+   "cctv security surveillance pan tilt zoom": "cctv güvenlik izleme dönüş eğim yakınlaştırma",
+   "Video recorder (NVR)": "Video kaydedici (NVR)",
+   "recorder cctv protect storage": "kaydedici cctv protect depolama",
+   "Smart bulb": "Akıllı ampul",
+   "Smart home": "Akıllı ev",
+   "lamp light hue": "lamba ışık hue",
+   "Control": "Kontrol",
+   "Smart relay": "Akıllı röle",
+   "module shelly contactor circuit": "modül shelly kontaktör devre",
+   "Smart plug": "Akıllı priz",
+   "outlet socket energy": "priz enerji",
+   "Voice satellite": "Ses uydusu",
+   "smart speaker assistant microphone": "akıllı hoparlör asistan mikrofon",
+   "Smart display": "Akıllı ekran",
+   "tablet dashboard panel screen": "tablet gösterge paneli ekran",
+   "Smart home hub": "Akıllı ev merkezi",
+   "coordinator zigbee home assistant bridge": "koordinatör zigbee home assistant köprü",
+   "Contact sensor": "Temas sensörü",
+   "Sensors": "Sensörler",
+   "door window open reed": "kapı pencere açık reed",
+   "Presence sensor (mmWave)": "Varlık sensörü (mmWave)",
+   "radar occupancy": "radar doluluk",
+   "Climate sensor": "İklim sensörü",
+   "temperature humidity thermometer": "sıcaklık nem termometre",
+   "Measures": "Ölçer",
+   "Temperature and humidity": "Sıcaklık ve nem",
+   "Temperature": "Sıcaklık",
+   "Humidity": "Nem",
+   "Illuminance sensor": "Işık sensörü",
+   "light lux brightness": "ışık lüks parlaklık",
+   "Leak sensor": "Su kaçağı sensörü",
+   "water flood": "su baskın",
+   "CO or combination detector": "CO veya birleşik dedektör",
+   "carbon monoxide smoke alarm": "karbonmonoksit duman alarm",
+   "Detects": "Algılar",
+   "Smoke and CO": "Duman ve CO",
+   "Vibration sensor": "Titreşim sensörü",
+   "shock tilt": "darbe eğim",
+   "Smart lock": "Akıllı kilit",
+   "Access and alarm": "Erişim ve alarm",
+   "deadbolt door": "sürgü kapı",
+   "Access reader": "Kart okuyucu",
+   "card nfc badge": "kart nfc rozet",
+   "Keypad": "Tuş takımı",
+   "code alarm pin": "şifre alarm pin",
+   "Alarm panel": "Alarm paneli",
+   "security intrusion control": "güvenlik izinsiz giriş kontrol",
+   "Siren": "Siren",
+   "alarm sounder strobe": "alarm ikaz flaşör",
+   "Door actuator": "Kapı motoru",
+   "opener strike garage motor": "açıcı kilit karşılığı garaj motor",
+   "Dedicated circuit": "Özel devre",
+   "breaker marker amp": "sigorta işaret amper",
+   "Circuit": "Devre",
+   "Amps": "Amper",
+   "Volts": "Volt",
+   "uninterruptible battery backup": "kesintisiz güç akü",
+   "power distribution strip rack": "güç dağıtım priz çubuğu kabin",
+   "Outlets": "Priz sayısı",
+   "Battery backup": "Yedek akü",
+   "home battery storage": "ev aküsü depolama",
+   "Window air conditioner": "Pencere tipi klima",
+   "HVAC": "İklimlendirme",
+   "ac cooling hvac": "klima soğutma",
+   "Portable air conditioner": "Taşınabilir klima",
+   "Central air handler": "Merkezi klima santrali",
+   "furnace hvac ahu": "kazan iklimlendirme santral",
+   "Space heater": "Elektrikli ısıtıcı",
+   "electric heating portable": "elektrikli ısıtma taşınabilir",
+   "Dehumidifier": "Nem alıcı",
+   "humidity damp": "nem rutubet",
+   "Supply vent": "Üfleme menfezi",
+   "register diffuser duct": "menfez difüzör kanal",
+   "Return vent": "Dönüş menfezi",
+   "grille duct": "ızgara kanal",
+   "Ceiling fan": "Tavan vantilatörü",
+   "blades air": "kanat hava pervane"
+  }
+ },
  "objects": [
   {
    "kind": "tech.keystone",
@@ -4199,20 +5321,20 @@
     {
      "path": [
       [
-       -150,
-       -150
+       -140,
+       -80
       ],
       [
-       150,
-       -150
+       140,
+       -80
       ],
       [
-       150,
-       150
+       140,
+       80
       ],
       [
-       -150,
-       150
+       -140,
+       80
       ]
      ],
      "closed": true
@@ -4220,50 +5342,50 @@
     {
      "path": [
       [
-       -120,
-       -97.5
+       -112,
+       -52
       ],
       [
-       120,
-       -97.5
+       112,
+       -52
       ],
       [
-       120,
-       97.5
+       112,
+       52
       ],
       [
-       -120,
-       97.5
+       -112,
+       52
       ]
      ],
      "closed": true,
-     "radius": 18
+     "radius": 9.6
     },
     {
      "path": [
       [
-       15,
-       -90
+       14,
+       -48
       ],
       [
-       -52.5,
-       12
+       -49,
+       6.4
       ],
       [
-       -3,
-       12
+       -2.8,
+       6.4
       ],
       [
-       -18,
-       90
+       -16.8,
+       48
       ],
       [
-       52.5,
-       -15
+       49,
+       -8
       ],
       [
-       3,
-       -15
+       2.8,
+       -8
       ]
      ],
      "closed": true
@@ -4271,11 +5393,11 @@
     {
      "path": [
       [
-       -150,
+       -140,
        0
       ],
       [
-       -120,
+       -112,
        0
       ]
      ],
@@ -4284,11 +5406,11 @@
     {
      "path": [
       [
-       120,
+       112,
        0
       ],
       [
-       150,
+       140,
        0
       ]
      ],
@@ -4599,10 +5721,34 @@
      "closed": true
     },
     {
+     "path": [
+      [
+       -90,
+       0
+      ],
+      [
+       90,
+       0
+      ]
+     ]
+    },
+    {
+     "path": [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       25
+      ]
+     ]
+    },
+    {
      "when": "showView && fov < 360",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "path": [
@@ -4619,8 +5765,8 @@
     {
      "when": "showView && fov < 360",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "path": [
@@ -4637,8 +5783,8 @@
     {
      "when": "showView",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "arc": {
@@ -4911,8 +6057,8 @@
     {
      "when": "showView && fov < 360",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "path": [
@@ -4929,8 +6075,8 @@
     {
      "when": "showView && fov < 360",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "path": [
@@ -4947,8 +6093,8 @@
     {
      "when": "showView",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "arc": {
@@ -5221,10 +6367,34 @@
      "closed": false
     },
     {
+     "path": [
+      [
+       -90,
+       0
+      ],
+      [
+       90,
+       0
+      ]
+     ]
+    },
+    {
+     "path": [
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       25
+      ]
+     ]
+    },
+    {
      "when": "showView && fov < 360",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "path": [
@@ -5241,8 +6411,8 @@
     {
      "when": "showView && fov < 360",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "path": [
@@ -5259,8 +6429,8 @@
     {
      "when": "showView",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "arc": {
@@ -5589,8 +6759,8 @@
     {
      "when": "showView && fov < 360",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "path": [
@@ -5607,8 +6777,8 @@
     {
      "when": "showView && fov < 360",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "path": [
@@ -5625,8 +6795,8 @@
     {
      "when": "showView",
      "dash": [
-      120,
-      80
+      6,
+      4
      ],
      "strokeWidth": 0.5,
      "arc": {
@@ -7051,37 +8221,37 @@
      "ellipse": {
       "cx": 0,
       "cy": 0,
-      "rx": 150,
-      "ry": 150
+      "rx": 110,
+      "ry": 110
      }
     },
     {
      "path": [
       [
-       -33,
-       -97.5
+       -24.2,
+       -71.5
       ],
       [
-       33,
-       -97.5
+       24.2,
+       -71.5
       ],
       [
-       33,
-       18
+       24.2,
+       13.2
       ],
       [
-       -33,
-       18
+       -24.2,
+       13.2
       ]
      ],
      "closed": true,
-     "radius": 33
+     "radius": 24.2
     },
     {
      "arc": {
       "cx": 0,
-      "cy": -7.5,
-      "r": 67.5,
+      "cy": -5.5,
+      "r": 49.5,
       "from": 0,
       "to": 180
      }
@@ -7090,11 +8260,11 @@
      "path": [
       [
        0,
-       60
+       44
       ],
       [
        0,
-       102
+       74.8
       ]
      ],
      "closed": false
@@ -7102,12 +8272,12 @@
     {
      "path": [
       [
-       -42,
-       102
+       -30.8,
+       74.8
       ],
       [
-       42,
-       102
+       30.8,
+       74.8
       ]
      ],
      "closed": false
@@ -7674,20 +8844,20 @@
     {
      "path": [
       [
-       -150,
-       -150
+       -120,
+       -120
       ],
       [
-       150,
-       -150
+       120,
+       -120
       ],
       [
-       150,
-       150
+       120,
+       120
       ],
       [
-       -150,
-       150
+       -120,
+       120
       ]
      ],
      "closed": true
@@ -7696,19 +8866,19 @@
      "ellipse": {
       "cx": 0,
       "cy": 0,
-      "rx": 30,
-      "ry": 30
+      "rx": 24,
+      "ry": 24
      }
     },
     {
      "path": [
       [
-       25.98,
-       15
+       20.78,
+       12
       ],
       [
-       77.94,
-       45
+       62.35,
+       36
       ]
      ],
      "closed": false
@@ -7716,12 +8886,12 @@
     {
      "path": [
       [
-       -25.98,
-       15
+       -20.78,
+       12
       ],
       [
-       -77.94,
-       45
+       -62.35,
+       36
       ]
      ],
      "closed": false
@@ -7730,37 +8900,37 @@
      "path": [
       [
        0,
-       -30
+       -24
       ],
       [
        0,
-       -90
+       -72
       ]
      ],
      "closed": false
     },
     {
      "ellipse": {
-      "cx": 97.43,
-      "cy": 56.25,
-      "rx": 22.5,
-      "ry": 22.5
+      "cx": 77.94,
+      "cy": 45,
+      "rx": 18,
+      "ry": 18
      }
     },
     {
      "ellipse": {
-      "cx": -97.43,
-      "cy": 56.25,
-      "rx": 22.5,
-      "ry": 22.5
+      "cx": -77.94,
+      "cy": 45,
+      "rx": 18,
+      "ry": 18
      }
     },
     {
      "ellipse": {
       "cx": 0,
-      "cy": -112.5,
-      "rx": 22.5,
-      "ry": 22.5
+      "cy": -90,
+      "rx": 18,
+      "ry": 18
      }
     }
    ],
@@ -12497,49 +13667,49 @@
     {
      "ellipse": {
       "cx": "-0.725 * w / 2",
-      "cy": "0 + 0 * d / 2",
-      "rx": "0.55 * min(w / 2, d / 2)",
-      "ry": "0.55 * min(w / 2, d / 2)"
+      "cy": 0,
+      "rx": "min(0.06 * w, 0.275 * d)",
+      "ry": "min(0.06 * w, 0.275 * d)"
      }
     },
     {
      "ellipse": {
       "cx": "-0.43499999999999994 * w / 2",
-      "cy": "0 + 0 * d / 2",
-      "rx": "0.55 * min(w / 2, d / 2)",
-      "ry": "0.55 * min(w / 2, d / 2)"
+      "cy": 0,
+      "rx": "min(0.06 * w, 0.275 * d)",
+      "ry": "min(0.06 * w, 0.275 * d)"
      }
     },
     {
      "ellipse": {
       "cx": "-0.145 * w / 2",
-      "cy": "0 + 0 * d / 2",
-      "rx": "0.55 * min(w / 2, d / 2)",
-      "ry": "0.55 * min(w / 2, d / 2)"
+      "cy": 0,
+      "rx": "min(0.06 * w, 0.275 * d)",
+      "ry": "min(0.06 * w, 0.275 * d)"
      }
     },
     {
      "ellipse": {
       "cx": "0.145 * w / 2",
-      "cy": "0 + 0 * d / 2",
-      "rx": "0.55 * min(w / 2, d / 2)",
-      "ry": "0.55 * min(w / 2, d / 2)"
+      "cy": 0,
+      "rx": "min(0.06 * w, 0.275 * d)",
+      "ry": "min(0.06 * w, 0.275 * d)"
      }
     },
     {
      "ellipse": {
       "cx": "0.43499999999999994 * w / 2",
-      "cy": "0 + 0 * d / 2",
-      "rx": "0.55 * min(w / 2, d / 2)",
-      "ry": "0.55 * min(w / 2, d / 2)"
+      "cy": 0,
+      "rx": "min(0.06 * w, 0.275 * d)",
+      "ry": "min(0.06 * w, 0.275 * d)"
      }
     },
     {
      "ellipse": {
       "cx": "0.725 * w / 2",
-      "cy": "0 + 0 * d / 2",
-      "rx": "0.55 * min(w / 2, d / 2)",
-      "ry": "0.55 * min(w / 2, d / 2)"
+      "cy": 0,
+      "rx": "min(0.06 * w, 0.275 * d)",
+      "ry": "min(0.06 * w, 0.275 * d)"
      }
     }
    ],

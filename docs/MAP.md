@@ -18,6 +18,7 @@ person can point at, none for internals.
 | The bar over the toolbar while drawing (sizes to type, colours, a wall's justify) | `QuickBar.tsx` |
 | The area of the drawing, the status bar (pointer position, zoom), align / stack / space | `Stage.tsx` |
 | The bar over the canvas while going through placements | `InstanceBar.tsx` |
+| The HomeOS planner window (HomeOS menu) and its tabs | `homeos/` (`HomeosWindow.tsx`, one `*Tab.tsx` a tab, `Chart.tsx`, what it keeps in `state.ts`, the engines' words in `words.ts`); the calculations in `packages/homeos`; what only the desktop app does (Home Assistant, running EnergyPlus) `homeos/HomeAssistant.tsx`, `RunEnergyPlus.tsx`, types `platformHomeos.ts`, and `apps/desktop/src/main/homeAssistant.ts`, `energyPlus.ts` |
 | Every window over the editor | `Modal.tsx`, opened through `windows.ts`; each window in its own `*.tsx` (`Preferences`, `ExportDialog`, `WarehouseDialog` (the object library), `SendToPageWindow`, `DrawingSettingsWindow`, `QuestionWindow` (`ask` in `windows.ts`)…) |
 | A toast | `windows.ts` (`toast`) |
 | A tooltip | `Tip.tsx` (`startTips` shows every `title`) |
@@ -75,6 +76,8 @@ Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `
 | What you see | Where it is |
 | --- | --- |
 | A press, a drag, a release of each tool | `canvas/gestures/` (`index.ts` lists them); `canvas/CanvasView.tsx` only dispatches |
+| The Cable run tool, its Properties and the words of its warnings | `canvas/gestures/cable.ts`, `panels/properties/cable.tsx`, `cableWords.ts`; the sums and checks `packages/homeos/src/cables.ts`; its line and label `core/src/cable.ts` |
+| The HomeOS symbols | written by `extensions/homeos/build.ts` (their translations in `translations.ts`) into `packages/warehouse/extensions/homeos-tech.json` |
 | How things are drawn on screen | `canvas/draw.ts`, from primitives of `packages/core/src/kinds.ts` |
 | What is under the pointer: grips, wall corners and faces, names of papers | `canvas/picking.ts`; objects: `scene.ts` (`hitTest`) in the core |
 | A box's grips and knob, outlines shown while editing | `canvas/runtime.ts` |

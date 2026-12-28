@@ -29,6 +29,12 @@ importers:
       '@opencalque/cli':
         specifier: workspace:*
         version: link:../../packages/cli
+      '@opencalque/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@opencalque/homeos':
+        specifier: workspace:*
+        version: link:../../packages/homeos
       '@opencalque/warehouse':
         specifier: workspace:*
         version: link:../../packages/warehouse
@@ -65,6 +71,9 @@ importers:
       '@opencalque/ext-architecture':
         specifier: workspace:*
         version: link:../../packages/ext-architecture
+      '@opencalque/homeos':
+        specifier: workspace:*
+        version: link:../../packages/homeos
       '@opencalque/warehouse':
         specifier: workspace:*
         version: link:../../packages/warehouse

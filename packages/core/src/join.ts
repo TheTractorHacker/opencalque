@@ -21,7 +21,7 @@ interface Run {
 export const canJoin = (node: Node | undefined): boolean => node?.type === 'line' || (node?.type === 'polyline' && !node.closed && !node.smooth && node.points.length >= 2)
 
 /** What can be taken apart into lines: a polyline or a polygon of straight stretches, a rectangle. */
-export const canExplode = (node: Node | undefined): boolean => node?.type === 'rect' || (node?.type === 'polyline' && !node.smooth && node.points.length >= 2)
+export const canExplode = (node: Node | undefined): boolean => node?.type === 'rect' || (node?.type === 'polyline' && !node.cable && !node.smooth && node.points.length >= 2)
 
 const runOf = (node: Node): Run | null => {
   if (!canJoin(node)) return null
@@ -30,6 +30,7 @@ const runOf = (node: Node): Run | null => {
   return { node: line, points: line.points, start: line.startMarker, end: line.endMarker }
 }
 
+const cableOf = (run: Run) => (run.node.type === 'polyline' ? run.node.cable : undefined)
 const reversed = (run: Run): Run => ({ ...run, points: [...run.points].reverse(), start: run.end, end: run.start })
 const meet = (p: Vec2, q: Vec2) => dist(p, q) <= JOIN_TOLERANCE
 
@@ -39,9 +40,19 @@ const meet = (p: Vec2, q: Vec2) => dist(p, q) <= JOIN_TOLERANCE
  * it started is closed. Only things in the same group or page are joined. The first polyline of a
  * run becomes the whole of it, keeping its name and look; when the run has only lines, a polyline
  * takes the look of the lowest of them in the stacking order, and its place there. The ends of the run keep their symbols. `ids` gives what is joined
- * once done, null when nothing meets.
+ * once done, null when nothing meets. A cable run keeps its cable, its heights and drops moved to
+ * where its points end up, and is never closed; two cable runs are not joined to one another, one
+ * of their cables having to go.
  */
 export function joinOps(doc: Document, ids: readonly string[]): { ops: Op[]; ids: string[] } | null {
+  const made = joining(doc, ids)
+  return made.ids.length > 0 ? { ops: made.ops, ids: made.ids } : null
+}
+
+/** Whether joining `ids` leaves two cable runs apart that meet (`joinOps`), to say so. */
+export const joinKeepsCablesApart = (doc: Document, ids: readonly string[]): boolean => joining(doc, ids).apart
+
+function joining(doc: Document, ids: readonly string[]): { ops: Op[]; ids: string[]; apart: boolean } {
   const byParent = new Map<string | null, Run[]>()
   for (const id of new Set(ids)) {
     const node = doc.nodes[id]
@@ -50,12 +61,16 @@ export function joinOps(doc: Document, ids: readonly string[]): { ops: Op[]; ids
   }
   const ops: Op[] = []
   const made: string[] = []
+  let apart = false
   for (const [parent, pool] of byParent) {
-    // A run starts from a polyline, which keeps its direction, else from the lowest in the stacking order.
-    pool.sort((p, q) => Number(q.node.type === 'polyline') - Number(p.node.type === 'polyline') || (p.node.order < q.node.order ? -1 : p.node.order > q.node.order ? 1 : 0))
+    // A cable run goes first, then a polyline: a run starts from one, which keeps its direction, else from the lowest in the stacking order.
+    pool.sort((p, q) => Number(!!cableOf(q)) - Number(!!cableOf(p)) || Number(q.node.type === 'polyline') - Number(p.node.type === 'polyline') || (p.node.order < q.node.order ? -1 : p.node.order > q.node.order ? 1 : 0))
     while (pool.length > 0) {
       const runs = [pool.shift()!]
       let { points, start, end } = runs[0]
+      const cable = cableOf(runs[0])
+      // Where the cable run's points are in what is being made.
+      let before = 0
       // Takes on, at either end, the next run that meets it, until none does.
       for (let found = true; found; ) {
         found = false
@@ -65,11 +80,16 @@ export function joinOps(doc: Document, ids: readonly string[]): { ops: Op[]; ids
           const last = points[points.length - 1]
           const forwards = meet(last, candidate.points[0]) ? candidate : meet(last, candidate.points[candidate.points.length - 1]) ? reversed(candidate) : null
           const backwards = forwards ? null : meet(first, candidate.points[candidate.points.length - 1]) ? candidate : meet(first, candidate.points[0]) ? reversed(candidate) : null
+          if ((forwards || backwards) && cable && cableOf(candidate)) {
+            apart = true
+            continue
+          }
           if (forwards) {
             points = [...points, ...forwards.points.slice(1)]
             end = forwards.end
           } else if (backwards) {
             points = [...backwards.points.slice(0, -1), ...points]
+            before += backwards.points.length - 1
             start = backwards.start
           } else continue
           runs.push(candidate)
@@ -79,11 +99,18 @@ export function joinOps(doc: Document, ids: readonly string[]): { ops: Op[]; ids
       }
       if (runs.length < 2) continue
       // Back where it started: a polygon, its last point the first one again.
-      const closed = points.length >= 4 && meet(points[0], points[points.length - 1])
+      const closed = !cable && points.length >= 4 && meet(points[0], points[points.length - 1])
       if (closed) [points, start, end] = [points.slice(0, -1), undefined, undefined]
       const kept = runs.find((run) => run.node.type === 'polyline')?.node
       if (kept) {
-        ops.push({ op: 'update_node', id: kept.id, patch: { points, closed: closed || null, startMarker: start ?? null, endMarker: end ?? null } })
+        const own = runs[0].points.length
+        const data = cable && {
+          ...cable,
+          // Heights that did not match the points are left as they were, to be reported.
+          ...(cable.z?.length === own ? { z: points.map((_, i) => cable.z![i - before] ?? null) } : {}),
+          ...(cable.drops ? { drops: cable.drops.map((drop) => (drop.at < own ? { ...drop, at: drop.at + before } : drop)) } : {}),
+        }
+        ops.push({ op: 'update_node', id: kept.id, patch: { points, closed: closed || null, startMarker: start ?? null, endMarker: end ?? null, ...(data ? { cable: data } : {}) } })
         made.push(kept.id)
       } else {
         // Only lines: a polyline in the place of the first, with its look.
@@ -99,7 +126,7 @@ export function joinOps(doc: Document, ids: readonly string[]): { ops: Op[]; ids
       ops.push(...removeOps(doc, runs.filter((run) => run.node !== kept).map((run) => run.node.id)))
     }
   }
-  return made.length > 0 ? { ops, ids: made } : null
+  return { ops, ids: made, apart }
 }
 
 /**

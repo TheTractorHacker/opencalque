@@ -90,6 +90,8 @@ const MIN_PASSWORD = 12
 const MAX_PASSWORD = 1024
 const SMALL_BODY = 16 * 1024
 const MAX_TRASH = 20
+/** Files of one workspace: empty ones weigh nothing against its size. */
+const MAX_FILES = 1000
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1'])
 
 const own = <T>(record: Record<string, T>, key: string): T | undefined => (Object.hasOwn(record, key) ? record[key] : undefined)
@@ -397,7 +399,7 @@ export async function createHomeosServer(options: ServerOptions): Promise<Homeos
     if (last && readRegular(join(dir, last)).equals(content)) return last
     const dropped = ids.slice(0, Math.max(0, ids.length + 1 - maxVersions))
     const freed = dropped.reduce((sum, id) => sum + lstatSync(join(dir, id)).size, 0)
-    if (sizeOf(workspace) - freed + content.length > maxWorkspace) throw new HttpError(507, 'The workspace is full.')
+    if (sizeOf(workspace) - freed + content.length > maxWorkspace || (!last && namesIn(workspace).length >= MAX_FILES)) throw new HttpError(507, 'The workspace is full.')
     mkdirSync(dir, { recursive: true, mode: 0o700 })
     const id = String(Number(last ?? 0) + 1).padStart(6, '0')
     writeAtomic(join(dir, id), content)
@@ -434,6 +436,7 @@ export async function createHomeosServer(options: ServerOptions): Promise<Homeos
     }
     if (!isPlain(body) || body.format !== 'homeos-backup' || body.version !== 1 || !Array.isArray(body.files)) bad('wrong format or version.')
     const files = (body as { files: unknown[] }).files
+    if (files.length > MAX_FILES) bad('it has more files than a workspace may hold.')
     const seen = new Set<string>()
     let total = 0
     const decoded = files.map((file) => {

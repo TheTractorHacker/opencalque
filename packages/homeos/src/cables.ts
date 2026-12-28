@@ -14,6 +14,7 @@
  * - measured (as-built) replaces the estimate as the purchase basis and already holds its slack.
  * Nothing missing is taken as zero in a total: an unresolved length stays null and is counted apart.
  */
+import { guardFormula } from './csv'
 import {
   applyOps,
   childrenOf,
@@ -51,6 +52,8 @@ const SCALES: readonly string[] = ['drawn', 'calibrated', 'approximate', 'unveri
 export interface CableOptions {
   /** Overrides what the drawing says of its scale. */
   scale?: ScaleStatus
+  /** What a kind of object is called, for a device with no name and no asset ID; else the last part of its kind. */
+  kindName?: (kind: string) => string
 }
 
 export type WarningCode =
@@ -78,6 +81,9 @@ export interface CableWarning {
   code: WarningCode
   severity: 'warning' | 'advisory'
   message: string
+  /** Which of its code's sentences it is, and what that says, for an interface to say it in another language. Lengths are mm. */
+  variant?: string
+  values?: Record<string, string | number>
   /** The run's node id. */
   runId: string
   cableId: string
@@ -133,6 +139,16 @@ const inView = (doc: Document, parentId: string | null): boolean => {
 const holdsImage = (doc: Document, id: string, depth = 0): boolean =>
   childrenOf(doc, id).some((node) => node.type === 'image' || (node.type === 'group' && depth < 100 && holdsImage(doc, node.id, depth + 1)))
 
+/** The layer of the HomeOS planning layers that runs go on, when the drawing has it. */
+export const CABLE_LAYER = 'Network & Ethernet'
+
+/**
+ * Whether a cable can end on this object: a device, that is one of the HomeOS technology symbols or
+ * of the built-in electrical ones (a network socket, a television socket, an intercom). Not a
+ * conduit, which a cable goes through. Furniture, doors and the like are routed past.
+ */
+export const isCableDevice = (node: { type: string; kind?: string }): boolean => node.type === 'parametric' && !!node.kind && /^(tech|elec)\./.test(node.kind) && node.kind !== 'tech.conduit'
+
 /** Every cable run of the drawing, ordered by cable ID. */
 export function cableRuns(doc: Document): CableRun[] {
   const runs: CableRun[] = []
@@ -163,15 +179,17 @@ export function scaleStatus(doc: Document, run: CableRun, options: CableOptions 
   return traced ? 'unverified' : 'drawn'
 }
 
+type Said = Pick<CableWarning, 'code' | 'message' | 'variant' | 'values'>
+
 interface Measured {
   length: CableLength
-  issues: { code: WarningCode; message: string }[]
+  issues: Said[]
 }
 
 function measure(doc: Document, run: CableRun, options: CableOptions): Measured {
   const { node, cable } = run
   const issues: Measured['issues'] = []
-  const say = (code: WarningCode, message: string) => issues.push({ code, message })
+  const say = (code: WarningCode, message: string, values?: Said['values'], variant?: string) => issues.push({ code, message, values, variant })
   const smooth = !!node.smooth
   const points: Vec2[] = smooth ? curveOf(node.points, node.closed, node.smooth) : node.points
   let z = cable.z
@@ -180,7 +198,7 @@ function measure(doc: Document, run: CableRun, options: CableOptions): Measured 
       say('z-on-curve', 'Heights are not applied to a curved route: give vertical runs as drops.')
       z = undefined
     } else if (z.length !== node.points.length) {
-      say('z-mismatch', `${z.length} heights for ${node.points.length} points: the heights are ignored.`)
+      say('z-mismatch', `${z.length} heights for ${node.points.length} points: the heights are ignored.`, { heights: z.length, points: node.points.length })
       z = undefined
     }
   } else z = undefined
@@ -188,7 +206,7 @@ function measure(doc: Document, run: CableRun, options: CableOptions): Measured 
   const drops: { at: number; length: number }[] = []
   for (const drop of cable.drops ?? []) {
     if (Number.isInteger(drop.at) && drop.at >= 0 && drop.at < node.points.length && finite(drop.length) && drop.length >= 0) drops.push(drop)
-    else say('drop-invalid', `A drop at point ${drop.at} of length ${drop.length} is not usable and is not counted.`)
+    else say('drop-invalid', `A drop at point ${drop.at} of length ${drop.length} is not usable and is not counted.`, { point: drop.at + 1 })
   }
   const dropped = new Set(drops.filter((d) => d.length > 0).map((d) => d.at))
 
@@ -229,10 +247,10 @@ function measure(doc: Document, run: CableRun, options: CableOptions): Measured 
   const measured = finite(cable.measuredLength) && cable.measuredLength > 0 ? cable.measuredLength : null
   const loop = finite(cable.serviceLoop) && cable.serviceLoop >= 0 ? cable.serviceLoop : null
   const waste = finite(cable.waste) && cable.waste >= 0 ? cable.waste : null
-  if (!scaled) say('unresolved-length', `The plan's scale is ${scale}: no length can be estimated from it${measured === null ? '' : '; the measured length is used'}.`)
+  if (!scaled) say('unresolved-length', `The plan's scale is ${scale}: no length can be estimated from it${measured === null ? '' : '; the measured length is used'}.`, {}, measured === null ? 'scale' : 'measured')
   else if (!resolved && measured === null) say('unresolved-length', 'The route has no length.')
   if (scaled && (scale === 'unverified' || scale === 'approximate'))
-    say('scale-unverified', scale === 'approximate' ? "The plan's scale is approximate: lengths are rough." : 'The plan holds a picture and does not say it is calibrated: check its scale before relying on lengths.')
+    say('scale-unverified', scale === 'approximate' ? "The plan's scale is approximate: lengths are rough." : 'The plan holds a picture and does not say it is calibrated: check its scale before relying on lengths.', {}, scale)
   const base = measured ?? (routed === null ? null : routed + (loop ?? 0))
   const per = base === null ? null : base * (1 + (waste ?? 0) / 100)
   return {
@@ -281,11 +299,11 @@ const propsOf = (doc: Document, id: string): Record<string, unknown> | undefined
 }
 
 /** How an object is named in schedules: its name, else its asset ID, else its kind. */
-export function endpointName(doc: Document, id: string): string {
+export function endpointName(doc: Document, id: string, options: CableOptions = {}): string {
   const node = nodeAt(doc, id)
   if (!node) return '(deleted)'
   const asset = propsOf(doc, id)?.assetId
-  return node.name || (typeof asset === 'string' && asset) || (node.type === 'parametric' ? node.kind.split('.').pop()! : node.type)
+  return node.name || (typeof asset === 'string' && asset) || (node.type === 'parametric' ? (options.kindName?.(node.kind) ?? node.kind.split('.').pop()!) : node.type)
 }
 
 const rootLabel = (doc: Document, rootId: string): string => {
@@ -394,7 +412,7 @@ export function cableLabel(row: Omit<ScheduleRow, 'label'>, format = DEFAULT_LAB
 export function cableSchedule(doc: Document, options: CableOptions & { labelFormat?: string } = {}): ScheduleRow[] {
   return cableRuns(doc).map((run) => {
     const { cable } = run
-    const name = (end: Cable['from']) => (end ? endpointName(doc, end.node) : null)
+    const name = (end: Cable['from']) => (end ? endpointName(doc, end.node, options) : null)
     const room = (end: Cable['from']) => (end ? roomOfNode(doc, end.node) : null)
     const racks = [cable.from, cable.to].flatMap((end) => (end ? (rackOfNode(doc, end.node) ?? []) : []))
     const port = cable.switchPort
@@ -417,7 +435,7 @@ export function cableSchedule(doc: Document, options: CableOptions & { labelForm
       rootId: run.rootId,
       racks: [...new Set(racks)],
       vlan: cable.vlan ?? null,
-      switchPort: port ? [endpointName(doc, port.node), port.port].filter(Boolean).join(' ') : null,
+      switchPort: port ? [endpointName(doc, port.node, options), port.port].filter(Boolean).join(' ') : null,
       installDate: cable.installDate ?? null,
       testResult: cable.testResult?.result ?? null,
       notes: cable.notes ?? null,
@@ -495,7 +513,7 @@ export function cableTotals(doc: Document, options: CableOptions = {}): CableTot
         return [room.id, `${rootLabel(doc, rootOf(doc, room.id)!.id)}: ${room.name || room.id}`]
       })
     }),
-    byRack: group((r) => r.racks.map((id) => [id, endpointName(doc, id)])),
+    byRack: group((r) => r.racks.map((id) => [id, endpointName(doc, id, options)])),
   }
 }
 
@@ -527,7 +545,7 @@ function portUses(runs: CableRun[]): (PortUse & { node: string })[] {
 }
 
 /** Occupancy of every patch panel (`tech.patchpanel`). */
-export function patchPanelReport(doc: Document): PanelReport[] {
+export function patchPanelReport(doc: Document, options: CableOptions = {}): PanelReport[] {
   const runs = cableRuns(doc)
   const uses = portUses(runs)
   return Object.values(doc.nodes).flatMap((node) => {
@@ -543,7 +561,7 @@ export function patchPanelReport(doc: Document): PanelReport[] {
     const withoutPort = runs
       .filter((r) => r.cable.status !== 'retired' && [r.cable.from, r.cable.to].some((end) => end?.node === node.id && portsOf(end.port).length === 0))
       .map((r) => r.cable.id)
-    return [{ nodeId: node.id, name: endpointName(doc, node.id), ports, portsAssumed: !valid, occupied, unassigned: Array.from({ length: ports }, (_, i) => i + 1).filter((p) => !taken.has(String(p))), withoutPort }]
+    return [{ nodeId: node.id, name: endpointName(doc, node.id, options), ports, portsAssumed: !valid, occupied, unassigned: Array.from({ length: ports }, (_, i) => i + 1).filter((p) => !taken.has(String(p))), withoutPort }]
   })
 }
 
@@ -553,8 +571,8 @@ const validDate = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.
 export function cableWarnings(doc: Document, options: CableOptions = {}): CableWarning[] {
   const runs = cableRuns(doc)
   const out: CableWarning[] = []
-  const add = (run: { id: string; cable: Cable }, code: WarningCode, message: string, severity: CableWarning['severity'] = 'warning') =>
-    out.push({ code, severity, message: `${run.cable.id}: ${message}`, runId: run.id, cableId: run.cable.id })
+  const add = (run: { id: string; cable: Cable }, code: WarningCode, message: string, values?: Said['values'], variant?: string, severity: CableWarning['severity'] = 'warning') =>
+    out.push({ code, severity, message: `${run.cable.id}: ${message}`, values, variant, runId: run.id, cableId: run.cable.id })
 
   const byId = new Map<string, number>()
   for (const run of runs) byId.set(idKey(run.cable.id), (byId.get(idKey(run.cable.id)) ?? 0) + 1)
@@ -566,35 +584,35 @@ export function cableWarnings(doc: Document, options: CableOptions = {}): CableW
     if (inView(doc, run.node.parent)) add(run, 'run-in-view', 'It is drawn in a view, whose lines are not the building: its length and place are not to be relied on.')
     for (const side of ['from', 'to'] as const) {
       const end = cable[side]
-      if (!end) add(run, 'missing-endpoint', `No "${side}" end is set.`)
-      else if (!nodeAt(doc, end.node)) add(run, 'endpoint-deleted', `The object at its "${side}" end is no longer in the drawing.`)
-      else if (pageOf(doc, end.node)?.id !== pageOf(doc, run.id)?.id) add(run, 'endpoint-other-page', `Its "${side}" end is on another page.`)
-      else if (rootOf(doc, end.node)?.id !== run.rootId) add(run, 'endpoint-other-level', `Its "${side}" end is on another level: the height between floors must be given in a drop or a height.`)
+      if (!end) add(run, 'missing-endpoint', `No "${side}" end is set.`, {}, side)
+      else if (!nodeAt(doc, end.node)) add(run, 'endpoint-deleted', `The object at its "${side}" end is no longer in the drawing.`, {}, side)
+      else if (pageOf(doc, end.node)?.id !== pageOf(doc, run.id)?.id) add(run, 'endpoint-other-page', `Its "${side}" end is on another page.`, {}, side)
+      else if (rootOf(doc, end.node)?.id !== run.rootId) add(run, 'endpoint-other-level', `Its "${side}" end is on another level: the height between floors must be given in a drop or a height.`, {}, side)
     }
-    if (cable.switchPort && !nodeAt(doc, cable.switchPort.node)) add(run, 'endpoint-deleted', 'The switch of its switch port is no longer in the drawing.')
+    if (cable.switchPort && !nodeAt(doc, cable.switchPort.node)) add(run, 'endpoint-deleted', 'The switch of its switch port is no longer in the drawing.', {}, 'switch')
     const known = (value: string | undefined, list: readonly string[], what: string) => {
-      if (value !== undefined && !list.includes(value)) add(run, 'invalid-value', `"${value}" is not a known ${what}.`)
+      if (value !== undefined && !list.includes(value)) add(run, 'invalid-value', `"${value}" is not a known ${what}.`, { value })
     }
     known(cable.type, CABLE_TYPES, 'cable type')
     known(cable.status, CABLE_STATUSES, 'status')
     known(cable.pathway, CABLE_PATHWAYS, 'pathway')
     known(cable.testResult?.result, CABLE_TEST_RESULTS, 'test result')
-    for (const date of [cable.installDate, cable.testResult?.date]) if (date !== undefined && !validDate(date)) add(run, 'invalid-value', `"${date}" is not a date written YYYY-MM-DD.`)
+    for (const date of [cable.installDate, cable.testResult?.date]) if (date !== undefined && !validDate(date)) add(run, 'invalid-value', `"${date}" is not a date written YYYY-MM-DD.`, { value: date }, 'date')
     const { issues, length } = measure(doc, run, options)
-    for (const issue of issues) add(run, issue.code, issue.message)
+    for (const issue of issues) add(run, issue.code, issue.message, issue.values, issue.variant)
     const long = length.measuredMm ?? (length.routedMm === null ? null : length.routedMm + (length.serviceLoopMm ?? 0))
     if (long !== null && long > COPPER_ADVISORY_MM && COPPER_ETHERNET.includes(cable.type ?? ''))
-      add(run, 'copper-length', `${round(long / 1000, 1)} m is over the 90 m usually allowed for a copper Ethernet link (advisory, not a test).`, 'advisory')
+      add(run, 'copper-length', `${round(long / 1000, 1)} m is over the 90 m usually allowed for a copper Ethernet link (advisory, not a test).`, { length: long, most: COPPER_ADVISORY_MM }, undefined, 'advisory')
     if (run.count > 1) {
       for (const end of [cable.from, cable.to]) {
         const n = portsOf(end?.port).length
-        if (n > 0 && n !== run.count) add(run, 'bundle-ports', `A bundle of ${run.count} cables names ${n} port(s) at one end.`)
+        if (n > 0 && n !== run.count) add(run, 'bundle-ports', `A bundle of ${run.count} cables names ${n} port(s) at one end.`, { count: run.count, ports: n })
       }
     }
   }
 
   const claims = new Map<string, Map<string, PortUse>>()
-  const panels = new Map(patchPanelReport(doc).map((p) => [p.nodeId, p]))
+  const panels = new Map(patchPanelReport(doc, options).map((p) => [p.nodeId, p]))
   for (const use of portUses(runs)) {
     const key = JSON.stringify([use.node, use.port])
     let by = claims.get(key)
@@ -602,14 +620,14 @@ export function cableWarnings(doc: Document, options: CableOptions = {}): CableW
     by.set(use.runId, use)
     const panel = panels.get(use.node)
     if (panel && !(/^\d+$/.test(use.port) && Number(use.port) >= 1 && Number(use.port) <= panel.ports))
-      add({ id: use.runId, cable: (doc.nodes[use.runId] as NodeOf<'polyline'>).cable! }, 'port-out-of-range', `${panel.name} has no port "${use.port}" (1 to ${panel.ports}).`)
+      add({ id: use.runId, cable: (doc.nodes[use.runId] as NodeOf<'polyline'>).cable! }, 'port-out-of-range', `${panel.name} has no port "${use.port}" (1 to ${panel.ports}).`, { device: panel.name, node: use.node, port: use.port, ports: panel.ports })
   }
   for (const [key, by] of claims) {
     if (by.size < 2) continue
     const [node, port] = JSON.parse(key) as [string, string]
     const ids = [...by.values()].map((u) => u.cableId).join(', ')
     for (const use of by.values())
-      add({ id: use.runId, cable: (doc.nodes[use.runId] as NodeOf<'polyline'>).cable! }, 'port-double-use', `Port ${port} of ${endpointName(doc, node)} is claimed by ${ids}.`)
+      add({ id: use.runId, cable: (doc.nodes[use.runId] as NodeOf<'polyline'>).cable! }, 'port-double-use', `Port ${port} of ${endpointName(doc, node, options)} is claimed by ${ids}.`, { device: endpointName(doc, node, options), node, port, cables: ids })
   }
   return out
 }
@@ -668,8 +686,9 @@ export function createCableRunOps(doc: Document, input: NewCableRun): { ops: Op[
   checkRun(doc, cable, input.points, null, () => true)
   for (const end of [cable.from, cable.to, cable.switchPort]) if (end && !nodeAt(doc, end.node)) throw new Error(`Cable ${cable.id}: there is no object "${end.node}".`)
   const id = newId('cable')
-  const layer = input.layer ?? layersOf(doc)[0]?.id
-  const ops: Op[] = [{ op: 'add_node', node: { type: 'polyline', id, parent: input.parent, layer, points: input.points, cable, ...(input.name ? { name: input.name } : {}) } }]
+  // What a component holds is on no layer.
+  const layer = rootOf(doc, input.parent)?.type === 'component' ? undefined : (input.layer ?? layersOf(doc)[0]?.id)
+  const ops: Op[] = [{ op: 'add_node', node: { type: 'polyline', id, parent: input.parent, ...(layer === undefined ? {} : { layer }), points: input.points, cable, ...(input.name ? { name: input.name } : {}) } }]
   applyOps(doc, ops)
   return { ops, id, cableId: cable.id }
 }
@@ -714,6 +733,8 @@ export interface CsvOptions extends CableOptions {
   /** Decimal places of lengths, 1 when left out. */
   decimals?: number
   labelFormat?: string
+  /** Writes the notes of the runs, which are private as a client copy of the drawing treats them. Off by default. */
+  includePrivate?: boolean
 }
 
 const MM_PER = { ft: 304.8, m: 1000 }
@@ -754,12 +775,11 @@ export function cableScheduleCsv(doc: Document, options: CsvOptions = {}): strin
     ['Switch port', (r) => r.switchPort],
     ['Install date', (r) => r.installDate],
     ['Test result', (r) => r.testResult],
-    ['Notes', (r) => r.notes],
+    ...(options.includePrivate === true ? [['Notes', (r: ScheduleRow) => r.notes] as (typeof columns)[number]] : []),
   ]
   const cell = (value: string | number | null) => {
     let text = value === null ? '' : String(value)
-    // A spreadsheet would run a text that starts like a formula.
-    if (typeof value === 'string' && /^[=+\-@\t\r\n]/.test(text)) text = `'${text}`
+    if (typeof value === 'string') text = guardFormula(text)
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
   }
   const rows = cableSchedule(doc, options)

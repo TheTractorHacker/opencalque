@@ -221,6 +221,8 @@ Not ranked within an area.
 - Walls of materials: a command that lays a lining against a face of the selected wall; walls laid against one another moved together.
 - Floors and ceilings in elevations and sections, a floor lowered or raised in part of a room included, and columns seen in them (asked for in #17 and #18); faces at an angle in sections.
 - What a view sees drawn fainter the further it is from its line, so that depths read apart, as an option of the view (asked for in #18).
+- HomeOS cable runs: ~~a tool that draws them from device to device, with ID, type, ports, drops and estimated lengths~~ (done: Cable run, `N`); next, runs that follow a device moved, heights per point, switch port, VLAN, installation date and test result in Properties, line types in DXF export.
+- HomeOS planner window: ~~cables, devices, history, a simplified HVAC estimate, EnergyPlus and OpenFOAM files~~ (done, HomeOS menu); in the desktop app also read-only Home Assistant sync and EnergyPlus runs (weather file or one design day); next, the engines’ assumption texts translated, long-term statistics and areas from Home Assistant, several design days and calibration from the window.
 - Electrical and other networks (water, drainage, heating): ~~links between a switch and the lights it controls~~ (done: control links, by function, not cabling); next, circuits (which breaker each object is on, the load of each, the counts NF C 15-100 asks), then runs of cable or pipe with their lengths, and the same for water, drainage and heating (ARCHITECTURE §10).
 - More stairs: winders, landings of any shape, handrails; ~~break line~~ (done, #71).
 

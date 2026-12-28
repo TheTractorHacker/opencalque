@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { applyOps, createDocument, declarativeExtension, type Document, type Op } from '@opencalque/core'
+import { applyOps, createDocument, type Document, type Op } from '@opencalque/core'
 import { standardRegistry } from '@opencalque/warehouse'
 import { buildInventory, csvCell, exportCsv, exportJson, matchNetworkDevices, networkMatchOps, normalizeIp, normalizeMac, parseNetworkList, redactDocument, schedule } from '../src/inventory'
 
 const registry = standardRegistry()
-registry.use(declarativeExtension(JSON.parse(readFileSync(new URL('../../../extensions/homeos/homeos-tech.json', import.meta.url), 'utf8'))))
 
 const add = (node: Record<string, unknown>): Op => ({ op: 'add_node', node } as Op)
 const object = (id: string, kind: string, x: number, y: number, props: Record<string, unknown> = {}, more: Record<string, unknown> = {}) =>
@@ -106,6 +104,15 @@ describe('inventory', () => {
     expect(csvCell(-5)).toBe('"-5"')
     expect(csvCell('a"b;=c')).toBe('"a""b;=c"')
     expect(exportCsv(inventory)).toContain(`"'=HYPERLINK(""x"")"`)
+  })
+
+  it('redacts the notes of cable runs and of their tests, and nothing else of them', () => {
+    const cable = { id: 'C001', type: 'Cat6', notes: 'code 1234', testResult: { result: 'pass', date: '2026-01-02', notes: 'secret' } }
+    const base = createDocument()
+    const doc = applyOps(base, [{ op: 'add_node', node: { type: 'polyline', id: 'run', parent: 'page_1', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }], cable } }])
+    const copy = redactDocument(doc).doc.nodes.run
+    expect(copy.type === 'polyline' && copy.cable).toEqual({ id: 'C001', type: 'Cat6', testResult: { result: 'pass', date: '2026-01-02' } })
+    expect(doc.nodes.run).toHaveProperty('cable.notes', 'code 1234')
   })
 
   it('redacts a document, components included, without touching the original', () => {

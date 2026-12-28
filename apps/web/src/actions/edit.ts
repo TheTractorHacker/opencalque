@@ -14,6 +14,7 @@ import {
   canJoin,
   childrenOf,
   explodeOps,
+  joinKeepsCablesApart,
   joinOps,
   clonesOps,
   componentsOf,
@@ -215,7 +216,9 @@ export const canExplodeSelection = () => {
 export function joinSelection(): void {
   const { doc, selection } = get()
   const made = joinOps(doc, selection)
-  if (!made) return void toast(t('None of the selected lines meet end to end.'))
+  if (joinKeepsCablesApart(doc, selection)) toast(t('Two cable runs are not joined into one: each keeps its own cable.'))
+  else if (!made) toast(t('None of the selected lines meet end to end.'))
+  if (!made) return
   if (apply(made.ops)) select([...made.ids, ...selection.filter((id) => get().doc.nodes[id] && !made.ids.includes(id))])
 }
 

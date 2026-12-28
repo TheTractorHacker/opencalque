@@ -5,6 +5,7 @@ import { watchAnswers } from './feedback/mine'
 import { Notices } from './Notices'
 import { PerfMonitor } from './PerfMonitor'
 import { DrawingSettingsWindow } from './DrawingSettingsWindow'
+import { HomeosWindow } from './homeos/HomeosWindow'
 import { startUp } from './actions'
 import { startAutosave } from './autosave'
 import { carriesFiles, openDropped } from './drop'
@@ -107,6 +108,8 @@ export function App() {
       connectDetail: t('OpenCalque reaches an AI service only at an address set in Preferences. Allow it if you entered this address yourself.'),
       allow: t('Allow'),
       deny: t('Do not allow'),
+      connectHome: t('Send the Home Assistant token to {url}?'),
+      connectHomeDetail: t('The app will only read from it. Allow it if you entered this address yourself.'),
     })
   }, [])
   useEffect(startAutosave, [])
@@ -139,6 +142,7 @@ export function App() {
       <ExportDialog />
       <DrawingSettingsWindow />
       <About />
+      <HomeosWindow />
       <Feedback />
       <Notices />
       <PerfMonitor />

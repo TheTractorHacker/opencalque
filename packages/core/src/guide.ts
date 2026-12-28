@@ -19,6 +19,33 @@ function paramSaid(p: ParamDef): string {
   return `${p.options ? `one of ${p.options.join(' | ')}` : p.type}${p.unit === 'length' ? ' in mm' : p.unit === 'angle' ? ' in degrees' : ''} (default ${p.default})${p.said ? `: ${p.said}` : ''}`
 }
 
+/** How many kinds must say a parameter alike for the guide to say it once: a device's record (asset ID, status…) is on dozens. */
+const SHARED_BY = 25
+
+/**
+ * The parameters each kind lists, those that very many say word for word written once, apart, and
+ * named by each kind that has them ("also"): said fifty times over they were a third of the guide.
+ */
+function paramsOfKinds(kinds: ParametricKind[]) {
+  const said = kinds.map((k) => k.params.map((p): [string, string] => [p.key, paramSaid(p)]))
+  const count = new Map<string, number>()
+  for (const [key, text] of said.flat()) count.set(`${key} ${text}`, (count.get(`${key} ${text}`) ?? 0) + 1)
+  const shared = new Map<string, string>()
+  const each = said.map((params) => {
+    const own: [string, string][] = []
+    const also: string[] = []
+    for (const [key, text] of params) {
+      // Only the first wording of a key is shared, so that "also" names one thing.
+      if (count.get(`${key} ${text}`)! >= SHARED_BY && (shared.get(key) ?? text) === text) {
+        shared.set(key, text)
+        also.push(key)
+      } else own.push([key, text])
+    }
+    return { props: Object.fromEntries(own), also: also.length > 0 ? also.join(' ') : undefined }
+  })
+  return { each, shared: Object.fromEntries(shared) }
+}
+
 /** The ports a kind has with its defaults, as the guide lists them; none when it has none. */
 function portsOfKind(kind: ParametricKind) {
   if (!kind.ports) return undefined
@@ -53,10 +80,11 @@ export const nodeTypeSchema = (type: string): unknown => schemasByType().get(typ
  * named, for the reader to ask for those it uses (`nodeTypeSchema`).
  */
 export function drawingGuide(registry: Registry, { pictures = true, schema = true }: { pictures?: boolean; schema?: boolean } = {}): string {
-  const kinds = [...registry.parametric.values()].map((k) => ({
+  const params = paramsOfKinds([...registry.parametric.values()])
+  const kinds = [...registry.parametric.values()].map((k, i) => ({
     kind: k.kind,
     what: k.description ? `${k.label}. ${k.description}` : k.label,
-    props: Object.fromEntries(k.params.map((p) => [p.key, paramSaid(p)])),
+    ...params.each[i],
     // Ready configurations of it, each the props it is placed with: a sink is a base unit with these.
     models: k.models ? Object.fromEntries(k.models.map((model) => [model.label, model.props])) : undefined,
     // Only what is not the usual, so that sixty kinds stay well within what a client takes from a tool.
@@ -92,6 +120,7 @@ A "table" node shows quantities measured on a page, kept up to date: put it at "
 A "parametric" node is an object drawn from parameters. These kinds are available:
 
 ${JSON.stringify(kinds)}
+${Object.keys(params.shared).length > 0 ? `\nSome parameters are the same on many kinds. Each kind names those it has in "also", and they go in its "props" with the others:\n\n${JSON.stringify(params.shared)}\n` : ''}
 
 Kinds with "cutsWalls" are doors and windows. One cuts an opening when it lies on a wall: put its insertion point (x, y) in the middle of the wall's thickness (on its line for a wall without "justify", half its thickness off it towards the wall otherwise) and set its rotation to the wall's direction, the angle from the wall's "a" to "b". The opening then runs along the wall from the insertion point for its width. It adapts to the wall's thickness by itself, and moves with the wall only by being on it.
 

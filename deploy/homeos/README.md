@@ -76,7 +76,7 @@ newer one. A file is checked for its shape only, not fully validated as a drawin
 
 ## Limits and data
 
-- 50 MB a file, 50 versions of each (oldest dropped), 256 MB a workspace, 384 MB a backup.
+- 50 MB a file, 50 versions of each (oldest dropped), 1000 files and 256 MB a workspace, 384 MB a backup.
 - A restore replaces the workspace's files. What it replaced, and deleted files, are in `trash/` under
   the data directory (the last 20 of each kind per workspace); getting one back is done by hand (a deleted
   file is at `trash/<time>-<id>-file-<workspace>/<name>/`, its versions numbered inside). Trash

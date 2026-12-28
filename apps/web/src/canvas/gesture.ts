@@ -89,6 +89,8 @@ export type Gesture =
   /** A live reading from `start`. Nothing is added to the drawing. */
   | { kind: 'measure'; start: Vec2 }
   | { kind: 'angle'; vertex: Vec2; a?: Vec2 }
+  /** A cable run with the points clicked so far, in `parent`; `from` is the device it starts on. */
+  | { kind: 'cable'; id: string; parent: string; cableId: string; points: Vec2[]; from?: string }
   /** A polyline with the points clicked so far; `since` is when the last one was added. */
   | { kind: 'poly'; id: string; points: Vec2[]; since: number; press?: Vec2 & { time: number }; slab?: boolean }
   // The rotate tool: its pivot, then a point of the line the turn starts from.
@@ -136,7 +138,7 @@ export interface Keys {
   shiftKey: boolean
 }
 
-export const TWO_POINT: Tool[] = ['construction', 'lintel', 'line', 'curve', 'arc', 'wall', 'divider', 'railing', 'camera', 'dimension', 'annotation', 'gridline', 'rect', 'ellipse', 'circle', 'paper']
+export const TWO_POINT: Tool[] = ['construction', 'lintel', 'line', 'cable', 'curve', 'arc', 'wall', 'divider', 'railing', 'camera', 'dimension', 'annotation', 'gridline', 'rect', 'ellipse', 'circle', 'paper']
 /** The tools that measure what is drawn: their points snap to it, never to the grid. A dimension's line is still placed by grid steps. */
 export const MEASURING: Tool[] = ['dimension', 'measure', 'angle']
 /** Tools whose two typed sizes are a width and a height. */
@@ -145,7 +147,7 @@ export const BOXES: Tool[] = ['rect', 'ellipse', 'paper', 'mosaic', 'planview', 
 export const FORMAT_REACH = 14
 export const CHAINED: Tool[] = ['wall', 'divider', 'railing']
 /** The tools whose next point Ortho (F8) holds level or upright once they have their first (`heldAxis`), for the hint bar to say so. */
-export const HELD_BY_ORTHO: Tool[] = [...CHAINED, 'construction', 'lintel', 'dimension', 'gridline', 'line', 'curve', 'move', 'copy']
+export const HELD_BY_ORTHO: Tool[] = [...CHAINED, 'construction', 'lintel', 'dimension', 'gridline', 'line', 'cable', 'curve', 'move', 'copy']
 /** Things with a turn of their own that are not resized by a frame: the box around one of them turns with it. */
 export const TURNING: Node['type'][] = ['text', 'image', 'parametric', 'instance']
 /** How close, in screen pixels, the pointer must come to something for a point to snap to it, and for a moved object to line up with another. */

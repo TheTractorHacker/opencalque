@@ -3,16 +3,19 @@
 50 plan symbols for cabling, networking, surveillance, smart home, sensors, access, power and HVAC,
 each with a device record. It is an OpenCalque extension written as data: no code runs.
 
-## Install
+## Where they are
 
-Drop `homeos-tech.json` on the editor's window, or import it as an extension. The objects then
-show in the object library under Cabling, Networking, Surveillance, Smart home, Sensors, Access and
-alarm, Power and HVAC.
+They ship with OpenCalque (`packages/warehouse/extensions/homeos-tech.json`, generated from this
+folder), so the editor, the command line and the MCP server all draw them. They show in the object
+library under Cabling, Networking, Surveillance, Smart home, Sensors, Access and alarm, Power and
+HVAC.
 
 Sockets, switches, dimmers, lights, light strips, the consumer unit, junction box, network and TV
 sockets, thermostat, motion and smoke detectors, intercom or video doorbell, extractor fan,
-radiators, mini-split indoor and outdoor units, water heater and appliances already ship with
-OpenCalque. Use those.
+radiators, mini-split indoor and outdoor units, water heater and appliances are the electrical and
+furniture objects OpenCalque already had. Use those.
+
+The Cable run tool (N) draws cables between these devices.
 
 ## Layers
 
@@ -33,17 +36,16 @@ saved in the drawing file**. Before handing the file to someone:
 pnpm exec tsx extensions/homeos/redact.ts plan.opencalque client-copy.opencalque
 ```
 
-It empties all of those but the asset ID and spec source. Printed and exported sheets (PDF, SVG,
+It empties all of those but the asset ID and spec source, and the notes of cable runs and of their tests. Printed and exported sheets (PDF, SVG,
 PNG, DXF) show only what is drawn.
 
 ## Limits
 
-- The command line and the MCP server draw these objects as placeholders: they only load what ships.
 - The built-in objects listed above carry no device record.
 - The Assistant is told the properties of what is selected, private fields included. With a cloud
   provider, they are sent to it.
 - "Replace" from the Components panel gives the new object empty private fields.
-- Labels are in English only.
+- Labels, options and search words are translated; the option values stored in the file are English.
 - Capacity (BTU/h) and airflow (CFM) are recorded as typed. Neither is worked out from the other,
   and 0 means not known.
 

@@ -41,6 +41,8 @@ import {
   type Registry,
 } from '@opencalque/core'
 import { standardRegistry } from '@opencalque/warehouse'
+import type { Sample } from './calibration'
+import { zonedParts } from './telemetry'
 
 /** The EnergyPlus release the generated files are written for. */
 export const ENERGYPLUS_VERSION = '25.1'
@@ -896,6 +898,54 @@ export function parseEnergyPlusCsv(csv: string): EnergyPlusResults {
   return { times, series }
 }
 
+export interface SampleOptions {
+  /** The year the file's "MM/DD" times are of: it does not say. A run over the turn of a year goes into the next. */
+  year: number
+  /** Where the building is: an IANA zone, or hours ahead of UTC. EnergyPlus writes standard time, so a zone's summer time is not applied. */
+  timezone: string | number
+  /** 'Zone Mean Air Temperature' when left out. */
+  variable?: string
+  /** The room a zone's samples are of, as the measurements name it; its room node's id when left out. */
+  roomOf?: (zone: ZoneInfo) => string
+}
+
+/**
+ * One variable of the results as samples to compare with measurements (`calibration.ts`): one for
+ * each zone and time, stamped at the end of the interval it is of, as EnergyPlus stamps it. A value
+ * the file lacks, or a zone it has no column for, is null. These are a model's figures, not readings.
+ */
+export function energyPlusSamples(results: EnergyPlusResults, zones: ZoneInfo[], options: SampleOptions): Sample[] {
+  const { year, timezone } = options
+  if (!Number.isInteger(year) || year < 1900 || year > 2200) throw new Error(`"${year}" is not a year.`)
+  if (typeof timezone === 'number' && !(timezone >= -12 && timezone <= 14)) throw new Error(`"${timezone}" is not a number of hours ahead of UTC.`)
+  const offsetAt = (month: number) => {
+    const t = Date.UTC(year, month, 15, 12)
+    const p = zonedParts(t, timezone as string)
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - t
+  }
+  // Standard time is the smaller of the winter's and the summer's, on either side of the equator.
+  const offset = typeof timezone === 'number' ? timezone * 3_600_000 : Math.min(offsetAt(0), offsetAt(6))
+  let at = year
+  let last = 0
+  const times = results.times.map((text) => {
+    const found = /^(\d{2})\/(\d{2})\s+(\d{2}):(\d{2}):(\d{2})$/.exec(text)
+    if (!found) throw new Error(`"${text}" is not a time of an hourly or timestep result ("MM/DD HH:MM:SS").`)
+    const [month, day, hour, minute, second] = found.slice(1).map(Number)
+    if (last === 12 && month === 1) at++
+    last = month
+    const date = new Date(Date.UTC(at, month - 1, day))
+    if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || hour > 24 || minute > 59 || second > 59) throw new Error(`There is no "${text}" in ${at}.`)
+    // 24:00 is the midnight that ends the day.
+    return new Date(date.getTime() + ((hour * 60 + minute) * 60 + second) * 1000 - offset).toISOString()
+  })
+  const variable = options.variable ?? 'Zone Mean Air Temperature'
+  return zones.flatMap((zone) => {
+    const series = results.series.find((s) => s.key.toUpperCase() === zone.zone.toUpperCase() && s.variable === variable)
+    const room = options.roomOf?.(zone) ?? zone.roomId
+    return times.map((time, i) => ({ time, room, value: series?.values[i] ?? null }))
+  })
+}
+
 export interface ZoneSummary {
   zone: string
   roomId: string
@@ -921,8 +971,9 @@ export function summarizeZones(results: EnergyPlusResults, zones: ZoneInfo[]): Z
       zone: z.zone,
       roomId: z.roomId,
       roomName: z.roomName,
-      minTemperatureC: temps.length ? Math.min(...temps) : null,
-      maxTemperatureC: temps.length ? Math.max(...temps) : null,
+      // Not Math.min(...temps): a long run with short steps has more values than a call takes.
+      minTemperatureC: temps.length ? temps.reduce((a, b) => Math.min(a, b)) : null,
+      maxTemperatureC: temps.length ? temps.reduce((a, b) => Math.max(a, b)) : null,
       heatingKwh: energy('Zone Ideal Loads Supply Air Total Heating Energy'),
       coolingKwh: energy('Zone Ideal Loads Supply Air Total Cooling Energy'),
       hours: results.times.length,

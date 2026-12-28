@@ -190,7 +190,7 @@ test('next free ID', () => {
 test('CSV converts units without changing the drawing, and escapes', () => {
   const { doc } = one(10 * FT, { notes: 'a, "b"', colour: '=1+1' })
   const before = JSON.stringify(doc)
-  const [head, row] = cableScheduleCsv(doc, { unit: 'ft' }).split('\r\n')
+  const [head, row] = cableScheduleCsv(doc, { unit: 'ft', includePrivate: true }).split('\r\n')
   expect(head).toContain('Estimated routed each (ft)')
   expect(row).toContain(',10.0,')
   expect(row).toContain("'=1+1")
@@ -274,7 +274,10 @@ describe('input from a command line', () => {
 
   test('a text that starts with a line break cannot hide a formula', () => {
     const { doc } = one(1000, { notes: '\n=1+1' })
-    expect(cableScheduleCsv(doc)).toContain('"\'\n=1+1"')
+    expect(cableScheduleCsv(doc, { includePrivate: true })).toContain('"\'\n=1+1"')
+    // Notes are private: left out unless asked for.
+    expect(cableScheduleCsv(doc)).not.toContain('=1+1')
+    expect(cableScheduleCsv(doc).split('\r\n')[0]).not.toContain('Notes')
   })
 })
 
@@ -321,4 +324,14 @@ describe('changing a run', () => {
     const held = applyOps(view, [{ op: 'add_node', node: { type: 'polyline', parent: 'v', points: [{ x: 0, y: 0 }, { x: 1, y: 0 }], cable: { id: 'C9' } } }])
     expect(codes(held)).toContain('run-in-view')
   })
+})
+
+test('a device with no name goes by what the caller calls its kind', () => {
+  const doc = house()
+  const panel = patchPanelReport(doc, { kindName: () => 'Kind' })[0]
+  const node = doc.nodes[panel.nodeId]
+  expect(panel.name).toBe(node.name ?? ((node as { props: { assetId?: string } }).props.assetId || 'Kind'))
+  const bare = applyOps(doc, [{ op: 'update_node', id: panel.nodeId, patch: { name: '', props: { ...(node as { props: object }).props, assetId: '' } } }])
+  expect(patchPanelReport(bare, { kindName: (kind) => `a ${kind}` })[0].name).toBe('a tech.patchpanel')
+  expect(cableSchedule(bare, { kindName: () => 'Patch panel' }).some((r) => r.from === 'Patch panel' || r.to === 'Patch panel')).toBe(true)
 })

@@ -10,6 +10,12 @@ Every tool and shortcut of the editor, a few ways of working with it, and what i
 - **Furnish and annotate.** Pick symbols from the library, name the rooms, add a floor pattern, dimension the walls.
 - **Frame it and print it.** Lay an A3 at 1:50 around the plan, fill in the title block, and export a PDF on which one metre measures 20 mm.
 
+### HomeOS planner
+
+The HomeOS menu opens the planner, in tabs. Cables lists the runs, their totals, patch panels and warnings; its CSV leaves the notes of runs out unless you ask. Devices lists them by room, type, protocol or status; its exports and its client copy leave private fields out unless you ask. History imports CSV or JSON files after a preview and keeps them in the app, not in the drawing. HVAC estimate is a simplified estimate from the rooms, not a sizing calculation. Simulation writes files for EnergyPlus and OpenFOAM, which you run yourself, and compares EnergyPlus results with your readings. Add the HomeOS planning layers adds the eleven layers without moving anything.
+
+In the desktop app, History also reads Home Assistant: type its address and a long-lived access token, test the connection, list the entities, tick some, choose the days and Sync now. It only reads. What it read is a dataset like an imported one, there without a connection; Home Assistant itself keeps raw history for 10 days unless set otherwise. The token is encrypted by the system; where the system cannot (Linux without a keyring), it is kept only until the app closes. Plain `http` is accepted for addresses of your own network only. Simulation can run EnergyPlus: choose the program once (a system dialog), make the model for a weather file or a design day, and Run; the results show below, and the error file with them.
+
 ## Every tool and shortcut
 
 | Action | How |
@@ -27,6 +33,7 @@ Every tool and shortcut of the editor, a few ways of working with it, and what i
 | Commands | `Ctrl+K` (`Cmd+K` on macOS) lists every command; type to filter, Enter to run. Click a command's shortcut there to change it, Backspace to remove it. Your shortcuts are remembered on this computer |
 | Tools | `V` select, `H` pan, `L` line (one segment, several, or closed into a polygon), `R` rectangle, `O` ellipse, `W` wall, `D` dimension, `E` rotate, `M` measure, `T` text, `I` eyedropper, `Shift+E` move, `Shift+D` copy, `K` split, `X` trim, `C` circle, `J` extend, `Shift+J` fillet, `Shift+F` plan view, `Shift+W` elevation or section. The plain shapes share one toolbar button; the arrow beside it lists them |
 | Toolbar | Set it up by dragging in Preferences → Toolbar, or by a right-click on it: buttons and separators moved, tools put into a button's list or taken out, anything taken out or put back. Toolbars are saved under a name and switched between there. The arrow at its end puts it away, and the arrow left in its place brings it back (also View → Show toolbar) |
+| Cable runs | `N`, then click the device a cable starts on, the points it goes by and the device it ends on; `Enter` leaves the end free, `Esc` gives the run up, `Alt` goes over a device without stopping on it. Choose the type in the bar over the tools. A selected run shows its cable ID, type, ends and ports, drops, service loop and waste in Properties, with the lengths worked out from the plan (estimates: what cannot be worked out says so). Moving a device does not move the runs that end on it |
 | Exact sizes | While drawing, a bar above the tools shows the shape's sizes. Type a number (just start typing) to fix one, Tab to the next, Enter to draw. For a rectangle, type both and click once to place it |
 | Draw | Click the first point, click the second. Lines and walls keep chaining; `Esc` or a double-click ends. Dragging also works |
 | Curves and arcs | `Shift+L` draws a curve through the points you click. `Shift+O` draws an arc: click its two ends, then a point it goes through, or type a radius; `Shift` makes a half circle |

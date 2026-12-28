@@ -1,3 +1,4 @@
+import { copiedCableOps } from './cable'
 import { childrenOf, isGroupLike, MOSAIC_PIECES, newId, ordersAt, pagesOf } from './document'
 import { viewPlacement } from './elevation'
 import type { Vec2 } from './geometry'
@@ -48,11 +49,12 @@ export function ungroupNode(doc: Document, groupId: string): { doc: Document; op
  * the id of the copy of each node copied, the node and all it holds.
  * A link or a tag copied with what it joins joins the copy (`rejoinOps`).
  */
-export function cloneOps(doc: Document, id: string, offset: Vec2, into?: string): { ops: Op[]; id: string; copies: Map<string, string> } {
+export function cloneOps(doc: Document, id: string, offset: Vec2, into?: string, raw = false): { ops: Op[]; id: string; copies: Map<string, string> } {
   const copies = new Map<string, string>()
   const ops: Op[] = []
   const copyId = cloneInto(doc, id, offset, into, ops, copies)
-  return { ops: rejoinOps(ops, copies), id: copyId, copies }
+  // `raw`: one of several copies made in one go, whose caller finishes them all together.
+  return { ops: raw ? ops : copiedCableOps(doc, rejoinOps(ops, copies), copies), id: copyId, copies }
 }
 
 function cloneInto(doc: Document, id: string, offset: Vec2, into: string | undefined, ops: Op[], copies: Map<string, string>): string {
@@ -101,13 +103,13 @@ export function clonesOps(doc: Document, ids: string[], offset: Vec2): { ops: Op
   const all = new Map<string, string>()
   const ops: Op[] = []
   for (const id of [...picked, ...along.map((tag) => tag.id)]) {
-    const copy = cloneOps(doc, id, offset)
+    const copy = cloneOps(doc, id, offset, undefined, true)
     copies.set(id, copy.id)
     for (const [from, to] of copy.copies) all.set(from, to)
     ops.push(...copy.ops)
   }
   // Each tag and each link, at the end, of the copies of what it joins when there are some.
-  return { ops: rejoinOps(ops, all), copies }
+  return { ops: copiedCableOps(doc, rejoinOps(ops, all), all), copies }
 }
 
 /**
@@ -121,7 +123,7 @@ export function duplicatePageOps(doc: Document, pageId: string, name: string): {
   const ops: Op[] = [{ op: 'add_node', node: { type: 'page', id, name, order: ordersAt(pages, pages.findIndex((p) => p.id === pageId) + 1, 1)[0] } }]
   const copies = new Map<string, string>()
   for (const child of childrenOf(doc, pageId)) cloneInto(doc, child.id, { x: 0, y: 0 }, id, ops, copies)
-  return { ops: rejoinOps(ops, copies), id }
+  return { ops: copiedCableOps(doc, rejoinOps(ops, copies), copies), id }
 }
 
 /**

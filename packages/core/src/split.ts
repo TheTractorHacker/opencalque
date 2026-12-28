@@ -1,3 +1,4 @@
+import { canCutRun, partPatch, splitCables, straightPart, type RunPart } from './cable'
 import { dividerLine } from './divider'
 import { childrenOf } from './document'
 import { add, dist, norm, rotate, scale, smoothPoints, splinePoints, sub, type Vec2 } from './geometry'
@@ -190,8 +191,50 @@ export function splitPlace(node: Node, p: Vec2, step?: number): SplitPlace | nul
   }
 }
 
-/** The operations that cut `node` in two at `place`, the second part becoming a node with the id given. */
-export function splitOps(node: Node, place: SplitPlace, newId: string): Op[] | null {
+/**
+ * The stretches of a cable run before `from` and after `to` (distances along it; null for a side not
+ * wanted), with the heights and drops that go with each. A curve's points are made anew, so its
+ * drops go to the nearest point of the stretch they were on.
+ */
+function runParts(node: NodeOf<'polyline'>, from: number | null, to: number | null, trim: boolean): [RunPart | null, RunPart | null] | null {
+  if (!node.smooth) return [from === null ? null : straightPart(node, from, 'head'), to === null ? null : straightPart(node, to, 'tail', trim)]
+  const length = along(node)?.length ?? 0
+  const head = from === null ? null : polylinePiece(node, 0, from)
+  const tail = to === null ? null : polylinePiece(node, to, length)
+  if ((from !== null && !head) || (to !== null && !tail)) return null
+  const course = pathRun(curveFine(node.points, false, node.smooth))
+  const parts: [RunPart | null, RunPart | null] = [head && { points: head, drops: [] }, tail && { points: tail, drops: [] }]
+  for (const drop of node.cable?.drops ?? []) {
+    if (!node.points[drop.at]) continue
+    const s = course.project(node.points[drop.at])
+    const part = from !== null && s <= from + 1e-6 ? parts[0] : to !== null && s >= to - 1e-6 ? parts[1] : null
+    if (!part) continue
+    const at = part.points.reduce((best, q, i) => (dist(q, node.points[drop.at]) < dist(part.points[best], node.points[drop.at]) ? i : best), 0)
+    part.drops!.push({ ...drop, at })
+  }
+  return parts
+}
+
+/** A cable run cut into the part before `from` and the part after `to`, the second a new node and a new cable. */
+function splitRun(doc: Document, node: NodeOf<'polyline'>, from: number, to: number, newId: string): Op[] | null {
+  const parts = runParts(node, from, to, to > from)
+  const [head, tail] = parts ?? []
+  if (!head || !tail) return null
+  const [first, second] = splitCables(doc, node, head, tail)
+  const { id: _, order: __, startMarker: ___, endMarker, cable: ____, name: _____, ...plain } = node
+  return [
+    { op: 'update_node', id: node.id, patch: { points: head.points, cable: first, endMarker: null } },
+    { op: 'add_node', node: { ...plain, ...(endMarker === undefined ? {} : { endMarker }), id: newId, points: tail.points, cable: second } as NodeInput },
+  ]
+}
+
+/**
+ * The operations that cut `node` in two at `place`, the second part becoming a node with the id
+ * given. A cable run needs the drawing (`doc`), for the second part's cable ID, and is not split
+ * once measured or tested (`canCutRun`): null then.
+ */
+export function splitOps(node: Node, place: SplitPlace, newId: string, doc?: Document): Op[] | null {
+  if (node.type === 'polyline' && node.cable) return doc && canCutRun(node, 2) ? splitRun(doc, node, place.before, place.before, newId) : null
   if (node.type === 'wall') return splitWallOps(node, place.at, newId)?.ops ?? null
   const { id: _, order: __, ...rest } = node
   if (node.type === 'divider' && node.through?.length) {
@@ -503,7 +546,7 @@ function splineThrough(samples: Vec2[], at: number[], stretches: number): Vec2[]
  * given. A wall cut so ends against the wall that crossed it; a whole ellipse or circle becomes the
  * arc of it that is left.
  */
-export function trimOps(node: Node, place: TrimPlace, newId: string): Op[] | null {
+export function trimOps(node: Node, place: TrimPlace, newId: string, doc?: Document): Op[] | null {
   const arc = node.type === 'ellipse' ? arcOf(node) : null
   const angle = (s: number) => tidy(turn((arc?.from ?? 0) + s))
   // Of a whole ellipse, what is left runs on round from where the stretch ends to where it starts.
@@ -533,6 +576,13 @@ export function trimOps(node: Node, place: TrimPlace, newId: string): Op[] | nul
     const split = splitPlace(node, at(place.to))
     const ops = split && splitOps(node, split, newId)
     return ops && [...ops, { op: 'update_node', id: node.id, patch: { b: at(place.from) } }]
+  }
+  if (node.type === 'polyline' && node.cable) {
+    if (!canCutRun(node, atStart || atEnd ? 1 : 2)) return null
+    if (!atStart && !atEnd) return doc ? splitRun(doc, node, place.from, place.to, newId) : null
+    const parts = runParts(node, atEnd ? place.from : null, atStart ? place.to : null, true)
+    const part = parts?.[atEnd ? 0 : 1]
+    return part ? [{ op: 'update_node', id: node.id, patch: partPatch(node.cable, part) }] : null
   }
   // A polyline keeps the corners before the stretch, and those after it.
   const before = atStart ? null : polylinePiece(node, 0, place.from)

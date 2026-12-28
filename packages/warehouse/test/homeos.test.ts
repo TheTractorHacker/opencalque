@@ -1,14 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { applyOps, buildScene, createDocument, declarativeExtension, parseDocument, quantities, quantitiesCsv, toSVG, variantKey, variantsOf, type Document, type NodeOf, type Op } from '@opencalque/core'
+import { applyOps, buildScene, createDocument, parseDocument, quantities, quantitiesCsv, toSVG, variantKey, variantsOf, type Document, type NodeOf, type Op } from '@opencalque/core'
 import { build, DEVICES, OUTPUT } from '../../../extensions/homeos/build'
+import { LANGUAGES, SAME } from '../../../extensions/homeos/translations'
 import { PRIVATE_KEYS, redact } from '../../../extensions/homeos/redact'
 import layers from '../../../extensions/homeos/layers.ops.json'
 import { standardRegistry } from '../src'
 
 const written = JSON.parse(readFileSync(OUTPUT, 'utf8'))
-const withSymbols = () => standardRegistry().use(declarativeExtension(written))
+const withSymbols = () => standardRegistry()
 
 const place = (kind: string, id: string, props: Record<string, unknown> = {}, x = 0): Op => ({ op: 'add_node', node: { id, type: 'parametric', parent: 'page_1', kind, props, x, y: 0 } })
 const drawing = (...ops: Op[]): Document => applyOps(createDocument(), ops)
@@ -20,12 +21,18 @@ describe('the HomeOS technology symbols', () => {
     expect(written).toEqual(JSON.parse(JSON.stringify(build())))
   })
 
-  it('add kinds of their own, under names nothing shipped has', () => {
+  it('ship with the app, with kinds and names of their own', () => {
     const shipped = standardRegistry().parametric
-    const labels = new Set([...shipped.values()].map((kind) => kind.label.toLowerCase()))
-    expect(DEVICES.filter((device) => shipped.has(device.kind))).toEqual([])
-    expect(DEVICES.filter((device) => labels.has(device.label.toLowerCase()))).toEqual([])
+    for (const device of DEVICES) expect(shipped.has(device.kind), device.kind).toBe(true)
+    const labels = [...shipped.values()].map((kind) => kind.label.toLowerCase())
+    expect(DEVICES.filter((device) => labels.filter((label) => label === device.label.toLowerCase()).length > 1)).toEqual([])
     expect(new Set(DEVICES.map((device) => device.kind)).size).toBe(DEVICES.length)
+  })
+
+  it('say every label, category, keyword and choice in every language of the app', () => {
+    const texts = written.objects.flatMap((o: { label: string; category: string; keywords: string; params: { label: string; options?: string[] }[] }) => [o.label, o.category, o.keywords, ...o.params.flatMap((p) => [p.label, ...(p.options ?? [])])])
+    expect(Object.keys(written.translations).sort()).toEqual([...LANGUAGES].sort())
+    for (const language of LANGUAGES) expect(texts.filter((text: string) => !SAME.includes(text) && !written.translations[language][text])).toEqual([])
   })
 
   it('draws each on the plan, in elevation and in 3D, with numbers only', () => {
@@ -80,11 +87,8 @@ describe('drawings made before the symbols', () => {
   const folders = ['../../core/test/fixtures/drawings', '../../../examples']
   const files = folders.flatMap((folder) => readdirSync(join(import.meta.dirname, folder)).filter((file) => /\.(opencalque|opencad|json)$/.test(file) && !file.endsWith('.ops.json')).map((file) => join(import.meta.dirname, folder, file)))
 
-  it.each(files)('%s draws the same with them in use, and takes the layers without losing anything', (file) => {
+  it.each(files)('%s takes the layers without losing anything', (file) => {
     const doc = parseDocument(JSON.parse(readFileSync(file, 'utf8')))
-    for (const page of Object.values(doc.nodes).filter((node) => node.type === 'page')) {
-      expect(toSVG(doc, page.id, withSymbols())).toBe(toSVG(doc, page.id, standardRegistry()))
-    }
     const layered = applyOps(doc, layers as Op[])
     expect(layered.nodes).toEqual(doc.nodes)
     expect(Object.keys(layered.layers)).toHaveLength(Object.keys(doc.layers).length + layers.length)

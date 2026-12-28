@@ -46,6 +46,7 @@ export const MENUS: [string, (string | null | Submenu)[]][] = [
   // and layers are added from their panels. Every command stays in the command list (Ctrl+K). The
   // Connect tool, used now and then, is in the Object menu and the right-click menu of a switch or
   // a light rather than in the toolbar.
+  [msg('HomeOS'), ['homeos.open', null, 'homeos.layers']],
   [msg('Preferences'), ['prefs.open', null, 'palette.open', null, 'help.welcome', 'help.feedback', 'app.checkUpdate']],
 ]
 

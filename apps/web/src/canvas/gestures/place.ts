@@ -1,10 +1,11 @@
-import { alignables, applyOps, boundsOf, nextCaptionNumber, canSplit, canTrim, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, buildingWallsAt, ROOF_KIND, roofOverWalls, roofTurnAt, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { canCutRun, isAsBuiltRun, alignables, applyOps, boundsOf, nextCaptionNumber, canSplit, canTrim, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, buildingWallsAt, ROOF_KIND, roofOverWalls, roofTurnAt, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { cableHover } from './cable'
 import { libraryOps, paintLook, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
 import { toast } from '../../windows'
 import { elevateSides, roomViewsName } from '../../actions/walls'
 import { registry } from '../../extensions'
-import { t } from '../../i18n'
+import { msg, t } from '../../i18n'
 import { apply, cancel, commit, layerHere, placesObject, preview, select, setTool, useStore, type Placing } from '../../store'
 import { guessedSite, newSunMoment } from '../../site'
 import { formatLength, unit } from '../../units'
@@ -53,7 +54,9 @@ function aroundPlaced(c: Canvas): Alignable[] {
 /**
  * Where what is being placed from the library is held, from its insertion point: the middle of what
  * it draws, turned as it is, so that a unit, a bed or a television, whose insertion point is a
- * corner or an end, follows the pointer by its middle. Worked out once for what is placed and how it
+ * corner or an end, follows the pointer by its middle. The view an object casts (a camera's cone,
+ * its `showView` setting) is left out: with it, a camera landed most of a metre from the click.
+ * Worked out once for what is placed and how it
  * is turned, not at every move.
  */
 let held: { placing: Placing; rotation: number; doc: Document; at: Vec2 } | null = null
@@ -61,7 +64,8 @@ function heldBy(doc: Document, placing: Placing, node: NodeInput, ops: Op[], rot
   if (held?.placing === placing && held.rotation === rotation && held.doc === doc) return held.at
   // A library's component is not in the drawing yet: it is measured as it would come in.
   const within = ops.length > 0 ? applyOps(doc, ops) : doc
-  const drawn = boundsOf(nodePrimitives({ ...node, x: 0, y: 0, order: 'a0' } as Node, { doc: within, registry, depth: 0 }).filter((p) => p.kind !== 'text'))
+  const body = node.type === 'parametric' && registry.parametric.get(node.kind)?.params.some((p) => p.key === 'showView') ? { ...node, props: { ...node.props, showView: false } } : node
+  const drawn = boundsOf(nodePrimitives({ ...body, x: 0, y: 0, order: 'a0' } as Node, { doc: within, registry, depth: 0 }).filter((p) => p.kind !== 'text'))
   const at = drawn ? { x: (drawn.minX + drawn.maxX) / 2, y: (drawn.minY + drawn.maxY) / 2 } : { x: 0, y: 0 }
   held = { placing, rotation, doc, at }
   return at
@@ -221,6 +225,10 @@ export const sectionMove: Move<'section'> = (c, g, e, _at, world, out) => {
   out.face = [[g.from, target.p]]
 }
 
+/** Why a cable run is not cut: what is known of the whole cable, or heights that cannot follow the cut. */
+const cutRefusal = (node: Node) =>
+  isAsBuiltRun(node) ? msg('This cable has been measured or tested, so its run is not cut in two.') : msg('This cable run has heights that cannot follow the cut. Give its vertical runs as drops first.')
+
 /**
  * Where the split tool would cut, for a pointer at `world`: on the wall, line or polyline under
  * it, at the place another object lines up with, or else at a whole number of grid steps from
@@ -237,8 +245,9 @@ function splitAim(c: Canvas, world: Vec2, e: Keys) {
 
 export const splitDown: Press = (c, e, _at, world) => {
   const aim = splitAim(c, world, e)
-  const ops = aim && splitOps(aim.node, aim.place, newId())
+  const ops = aim && splitOps(aim.node, aim.place, newId(), get().doc)
   if (ops) apply(ops)
+  else if (aim && !canCutRun(aim.node, 2)) toast(t(cutRefusal(aim.node)))
   c.setOverlay({})
 }
 
@@ -252,8 +261,9 @@ function trimAim(c: Canvas, world: Vec2) {
 
 export const trimDown: Press = (c, _e, _at, world) => {
   const aim = trimAim(c, world)
-  const ops = aim && trimOps(aim.node, aim.place, newId())
+  const ops = aim && trimOps(aim.node, aim.place, newId(), get().doc)
   if (ops) apply(ops)
+  else if (aim && !canCutRun(aim.node, aim.place.from <= 0 || aim.place.to >= aim.place.length ? 1 : 2)) toast(t(cutRefusal(aim.node)))
   c.setOverlay({})
 }
 
@@ -273,7 +283,7 @@ function fromLibrary(doc: Document, placing: Extract<Placing, { type: 'library' 
 }
 
 /** With nothing in progress: what the tool in use would do where the pointer is, shown before any click. */
-export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
+export const toolHover: Move<'idle'> = (c, g, e, _at, world, out) => {
   const s = get()
   if (s.tool === 'eyedropper' && !s.eyedropMaterial) {
     // What a click takes the look of, or gives it to, is outlined as the select tool outlines it.
@@ -394,6 +404,8 @@ export const toolHover: Move<'idle'> = (c, _g, e, _at, world, out) => {
       const held: Op[] = s.placing.type === 'elevation' ? [{ op: 'add_node', node: { type: 'autodimensions', id: `${c.placed}_dimensions`, parent: c.placed, unit: unit(), ...layerHere(s) } as NodeInput }] : []
       out.previewed = preview([...(library?.ops ?? []), { op: 'add_node', node }, ...held])
     }
+  } else if (s.tool === 'cable') {
+    cableHover(c, g, e, _at, world, out)
   } else if (TWO_POINT.includes(s.tool) || byCorners() || s.tool === 'measure' || s.tool === 'angle' || ((s.tool === 'rotate' || s.tool === 'move' || s.tool === 'copy') && s.selection.length > 0)) {
     out.marker = snap(c, world, e, []).marker
   } else if (s.tool === 'connect') {

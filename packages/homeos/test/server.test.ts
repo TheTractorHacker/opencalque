@@ -373,6 +373,14 @@ describe('files', () => {
 })
 
 describe('backup and restore', () => {
+  // Empty files weigh nothing, so their number is capped by itself.
+  it('refuses more files than a workspace may hold', async () => {
+    const cookie = await signIn('owner', ADMIN)
+    const files_ = Array.from({ length: 1001 }, (_, i) => ({ name: `${i}.csv`, versions: [{ id: '000001', content: '' }] }))
+    const made = await call('POST', '/api/workspaces/home/restore', { cookie, body: JSON.stringify({ format: 'homeos-backup', version: 1, files: files_ }) })
+    expect(made.status).toBe(422)
+  })
+
   it('brings a workspace back with its history, and keeps what it replaces', async () => {
     const { anna, bob } = await people()
     await call('PUT', `${files}/plan.opencalque`, { cookie: anna, body: drawing('v1') })

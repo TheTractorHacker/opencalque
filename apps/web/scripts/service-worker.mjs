@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url'
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url))
 
-/** What is kept at once: the editor and what it loads, but not a file over 5 MB (the fonts of Chinese, Japanese and Korean for PDFs, of 7 to 13 MB), which is kept the first time it is used. */
-const AT_ONCE = 5 * 1024 * 1024
+/** What is kept at once: the editor and what it loads, but not a file over 6.5 MB (the fonts of Chinese, Japanese and Korean for PDFs, of 7 to 13 MB), which is kept the first time it is used. */
+const AT_ONCE = 6.5 * 1024 * 1024
 
 const files = []
 const walk = (dir) => {

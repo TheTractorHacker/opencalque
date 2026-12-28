@@ -25,9 +25,14 @@ export interface HaRecord {
   source: 'home-assistant'
 }
 
+import { guardFormula, unguardFormula } from './csv'
+
 export const HA_CSV_HEADER = 'entity_id,timestamp,value,unit,data_kind,source'
 
-const csvCell = (text: string) => (/[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text)
+const csvCell = (raw: string) => {
+  const text = guardFormula(raw)
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+}
 
 /** Records as CSV rows, each ending in a newline; a missing unit is an empty cell */
 export function haRecordsToCsvRows(records: readonly HaRecord[]): string {
@@ -68,7 +73,8 @@ export function parseHaCsv(text: string): HaRecord[] {
   if (header !== HA_CSV_HEADER) throw new Error(`Not a Home Assistant CSV: the header must be ${HA_CSV_HEADER}`)
   return rows.map((r, i) => {
     if (r.length !== 6 || r[5] !== 'home-assistant') throw new Error(`Malformed CSV row ${i + 2}`)
-    return { entity_id: r[0], timestamp: r[1], value: r[2], unit: r[3] === '' ? null : r[3], data_kind: r[4], source: 'home-assistant' }
+    const [entity_id, timestamp, value, unit, data_kind] = r.map(unguardFormula)
+    return { entity_id, timestamp, value, unit: unit === '' ? null : unit, data_kind, source: 'home-assistant' }
   })
 }
 

@@ -36,7 +36,7 @@ describe('the menus of the system’s menu bar', () => {
     for (const id of inWindow.filter((id) => !['file.backups', 'app.checkUpdate'].includes(id))) expect(shown).toContain(id)
     expect(ids(bar.app)).toEqual(expect.arrayContaining(['help.about', 'prefs.open']))
     expect(bar.app.at(-1)?.role).toBe('quit')
-    expect(bar.menus.map((menu) => menu.label)).toEqual(['File', 'Edit', 'Object', 'View', 'Window', 'Help'])
+    expect(bar.menus.map((menu) => menu.label)).toEqual(['File', 'Edit', 'Object', 'View', 'HomeOS', 'Window', 'Help'])
     expect(bar.menus.find((menu) => menu.label === 'Help')?.kind).toBe('help')
   })
 

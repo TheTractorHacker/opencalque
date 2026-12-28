@@ -11,6 +11,7 @@ import { wallEdgeMove } from './select'
 import { clearanceMove, clearanceUp, cornerMove, cropMove, framingMove, dimensionEndMove, dragUp, elevatedMove, gripMove, splitMove, endMove, faceMove, stretchMove, handleMove, hover, marqueeMove, marqueeUp, moveMove, pressMove, pressUp, resizeMove, rotateMove, scaleMove, selectDown, viewTurnMove } from './select'
 import { displaceMove, moveToolDown } from './move'
 import { connectDown, connectMove } from './connect'
+import { cableDown, cableMove } from './cable'
 import { tagDown, tagMove } from './tag'
 import { fillDown } from './fill'
 import { edgeMove } from './edge'
@@ -55,6 +56,7 @@ export const PRESSES: Partial<Record<Tool, Press>> = {
   measure: measureDown,
   calibrate: measureDown,
   line: lineDown,
+  cable: cableDown,
   // A slab's outline is drawn as a polygon is; a double-click in a room gives the slab under it.
   slab: lineDown,
   // So is a floor opening's; a double-click in a room gives its floor.
@@ -99,6 +101,7 @@ export const MOVES: { [K in Gesture['kind']]: Move<K> } = {
   measure: measureMove,
   angle: angleMove,
   poly: polyMove,
+  cable: cableMove,
   turn: turnMove,
   displace: displaceMove,
   face: faceMove,

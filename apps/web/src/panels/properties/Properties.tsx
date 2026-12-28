@@ -27,6 +27,7 @@ import { PlacingBreakthrough } from './breakthrough'
 import { ViewCamera, ViewDescription, ViewPicture } from './viewpoint'
 import { SiteFields, SunMoment } from './sun'
 import { LevelSettings } from './building'
+import { CableSettings } from './cable'
 import { Select } from '../../Select'
 import { StairMeasuresTip } from './stairMeasures'
 
@@ -288,6 +289,7 @@ function Selection({ nodes }: { nodes: Node[] }) {
     nodes.every((n) => n.type === 'slab' && !n.hole) && { title: LOOK, before: <WallMaterial walls={nodes as NodeOf<'slab'>[]} /> },
     single && node.type === 'wall' && { title: msg('Ends'), before: <WallEnds wall={node} /> },
     nodes.every((n) => n.type === 'dimension') && { title: msg('Dimension style'), before: <SelectedDimensionStyle dimensions={nodes as NodeOf<'dimension'>[]} /> },
+    single && node.type === 'polyline' && !!node.cable && { title: msg('Cable'), before: <CableSettings node={node} /> },
     single && node.type === 'table' && { title: msg('Table of quantities'), before: <TableSettings node={node} /> },
     single && node.type === 'paper' && { title: msg('Title block'), before: <PaperTitleBlock node={node} update={update} /> },
     single && node.type === 'paper' && { title: msg('On every sheet'), before: <EverySheet node={node} update={update} /> },

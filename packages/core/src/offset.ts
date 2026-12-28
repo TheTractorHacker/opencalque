@@ -23,5 +23,10 @@ export function offsetOps(doc: Document, node: Node, distance: number): { ops: O
   const patch = kindOf(node).parallel?.(node, distance)
   if (!patch) return null
   const { ops, id } = cloneOps(doc, node.id, { x: 0, y: 0 })
+  // A cable run's copy is a cable of its own; heights and drops go only where each point still has its own.
+  const points = (patch as { points?: unknown[] }).points
+  if (node.type === 'polyline' && node.cable && points && points.length !== node.points.length) {
+    for (const op of ops) if (op.op === 'add_node' && op.node.type === 'polyline' && op.node.cable) op.node.cable = { ...op.node.cable, z: undefined, drops: undefined }
+  }
   return { ops: [...ops, { op: 'update_node', id, patch }], id }
 }

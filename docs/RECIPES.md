@@ -41,6 +41,7 @@ Before changing what the editor does, look at it doing it; after, look again.
 - **Stopping a program started with `shell: true` on Windows**: `child.kill()` kills the shell only; the program goes on, its output still open, and `close` comes when it finishes. Kill the tree, `taskkill /pid <pid> /T /F` (`stopClaude` in the desktop main process).
 - **What the Assistant did, step by step**: in development the desktop app logs each request to `assistant.log` in its logs folder (`ai/trace.ts`: what each speaker sent, its model steps with time, tools and tokens, tools refused, consultations, needs, cards and what became of them); `pnpm trace` sums up the last requests and flags what is worth a look, `--raw` gives the lines. Ask the owner to try a request in `pnpm dev`, then read it. In the dev server or a probe, `opencalque.trace()` gives the same lines from memory.
 - **A real request, without the owner**: `pnpm assistant:run "<request>"` (`scripts/assistant-run.ts`) starts the built desktop app off the screen on a throwaway profile, pointed at the dev server on 6900 (`--url`), sets the Claude CLI as provider, sends the request and waits for it; its folder holds `assistant.log` (read it with `pnpm trace --file`), `conversation.json`, the drawing, `summary.json` and screenshots of the editor and the panel. Its `panel.txt` is what the panel showed each time it changed, line by line, with screenshots of the turn: how to see the order things appear in while it works. It costs the owner's Claude usage: run one when a change to the loop needs a real model to judge it. The provider's id is `claude-cli`; with a wrong one the panel says no provider is set up and the composer never shows.
+- **The desktop app on Linux without a screen**: `env -u ELECTRON_RUN_AS_NODE xvfb-run -a -s "-screen 0 1920x1080x24" pnpm exec playwright test e2e/desktop.e2e.ts e2e/homeos-desktop.e2e.ts --workers=1` (after `pnpm build`); without the screen size the window is narrower than the tests click. Without a keyring `safeStorage` cannot encrypt, and the test of the assistant's key fails for that alone. A system dialog is answered in a test by replacing it in the main process (`app.evaluate(({ dialog }) => …)`, `homeos-desktop.e2e.ts`).
 - **A dev server left with half an edit**: two writes of one file in quick succession (a script that edits it twice) can leave the Electron dev server (6901) serving the first, `X is not defined` in the app while the file and `pnpm typecheck` are right; `touch` the file, and check what it serves with `curl -s http://localhost:6901/src/<file> | grep <name>`.
 - **Reloading the desktop app in development**: Ctrl+R (Cmd+R) or F5 reload its window (`before-input-event` in `apps/desktop/src/main/index.ts`, not in a packaged app, which has no menu that would); F12 opens the DevTools.
 - **Timing**: View › Performance monitor, and `pnpm bench` for a drag (AGENTS.md).
@@ -100,6 +101,7 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
 - **The clipboard is shared** by every browser of the run: a test that pastes from it is tagged
   `@clipboard`, and runs in `e2e/editor.e2e.ts` with the others so tagged, one after the other.
   A paste is asynchronous: wait for what it shows (the toast, the row) before checking.
+- **An app `Select` closes when what is under it scrolls**: low in a scrolled window, `scrollIntoViewIfNeeded()` the field and let a moment pass before `pickIn`, or the click's own scroll closes the list.
 - **A placeholder or a label may be found twice**: a panel's search field is in the page, inert,
   while closed, and `getByPlaceholder(/Search/)` finds every panel's. Use `exact: true`, or look
   inside the panel: `page.locator('[data-panel="layers"]').getByPlaceholder('Search the layers…')`.
@@ -121,6 +123,7 @@ helper returns `{ doc, ops }` and the ops are what is applied. Never write to `d
 - **A model's answer in pieces**: `route.fulfill` hands a whole body at once, so an answer streamed
   (server-sent events) arrives complete; to see the assistant while it writes or thinks, replace
   `window.fetch` in the page with one returning a `ReadableStream` that waits between pieces.
+- **`e2e/offline.e2e.ts` fails when the app's main bundle outgrows what `apps/web/scripts/service-worker.mjs` keeps at once** (`AT_ONCE`): the file is left out of the offline copy and the app no longer opens without a network.
 - **Every file calls `failOnErrors()`**: a script error or a CSP violation anywhere fails the test,
   even one the test did not look at.
 - **`pnpm dev` leaves a dev build in `apps/desktop/out`**, its window pointed at a dev server since gone: `e2e/desktop.e2e.ts` then fails all its tests (no rows, nothing loaded). `pnpm build` again before `pnpm e2e`.

@@ -18,6 +18,7 @@ import { WallToolPresets } from './panels/properties/presets'
 import { chooseOpeningMode, openingModeOf } from './panels/properties/breakthrough'
 import { DashPicker, JustifyPicker, OneOf, scrub, YesNo } from './ui'
 import { formatNumber, parseLength, parseNumber, unit, unitSuffix } from './units'
+import { typeChoices } from './cableWords'
 import { Select } from './Select'
 import { StrokeChoice } from './StrokeChoice'
 import { penOf } from './strokes'
@@ -52,6 +53,7 @@ const SIZES: Partial<Record<Tool, Size[]>> = {
   fillet: bend,
   paper: box,
   line: run,
+  cable: run,
   curve: span,
   offset: [{ which: 'a', label: msg('Distance'), kind: 'length' }],
   arc: span,
@@ -294,6 +296,7 @@ export function QuickBar() {
   const paperSeries = usePrefs((p) => p.paperSeries)
   const dimensionMode = usePrefs((p) => p.dimensionMode)
   const dividerShape = usePrefs((p) => p.dividerShape)
+  const cableType = usePrefs((p) => p.cableType)
   const curveKind = usePrefs((p) => p.curveKind)
   // The rotate tool takes an angle once its base line is set, at its second step.
   const started = useStore((s) => s.drawStep > (s.tool === 'rotate' ? 1 : 0))
@@ -445,6 +448,7 @@ export function QuickBar() {
               <em>{unitSuffix()}</em>
             </label>
           )}
+          {tool === 'cable' && <Select className="quick-select" aria-label={t('Cable type')} title={t('Cable type')} value={cableType} onChange={(type) => setPrefs({ cableType: type })} options={typeChoices(cableType)} />}
           {tool === 'railing' && (
             <Select
               className="quick-select"

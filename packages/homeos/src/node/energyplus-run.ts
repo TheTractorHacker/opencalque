@@ -20,6 +20,8 @@ export interface RunOptions {
   /** Default 10 minutes. */
   timeoutMs?: number
   signal?: AbortSignal
+  /** Given each line EnergyPlus prints during the run, as it comes. */
+  onOutput?: (line: string) => void
 }
 
 export type RunStatus = 'ok' | 'failed' | 'timeout' | 'cancelled'
@@ -52,14 +54,19 @@ interface Exit {
   stopped: 'timeout' | 'cancelled' | null
 }
 
-function launch(executable: string, args: string[], cwd: string, timeoutMs: number, signal?: AbortSignal): Promise<Exit> {
+function launch(executable: string, args: string[], cwd: string, timeoutMs: number, signal?: AbortSignal, onOutput?: (line: string) => void): Promise<Exit> {
   return new Promise((done, fail) => {
     // Its own process group, so that what it starts (ReadVarsESO) is stopped with it.
     const child = spawn(executable, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32' })
     let output = ''
+    let pending = ''
     let stopped: Exit['stopped'] = null
     const keep = (chunk: Buffer) => {
       output = (output + chunk.toString()).slice(-20000)
+      if (!onOutput) return
+      const lines = (pending + chunk.toString()).split(/\r?\n/)
+      pending = (lines.pop() ?? '').slice(-2000)
+      for (const line of lines) if (line.trim()) onOutput(line.trim())
     }
     child.stdout.on('data', keep)
     child.stderr.on('data', keep)
@@ -130,7 +137,7 @@ export async function runEnergyPlus(options: RunOptions): Promise<RunResult> {
   const version = (await launch(executable, ['--version'], dir, 60_000, options.signal)).output.trim() || null
   if (options.signal?.aborted) return { ...base, status: 'cancelled', reason: 'Cancelled before it started.' }
   const args = ['-d', out, '-r', ...(options.weatherFile ? ['-w', resolve(options.weatherFile)] : []), input]
-  const exit = await launch(executable, args, dir, timeoutMs, options.signal)
+  const exit = await launch(executable, args, dir, timeoutMs, options.signal, options.onOutput)
 
   const errorFile = join(out, 'eplusout.err')
   const errorText = await read(errorFile)

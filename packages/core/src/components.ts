@@ -1,5 +1,6 @@
 import { colorRefsIn } from './colors'
 import { childrenOf, componentUses, componentsOf, layerIn, layersOf, leavesOf, newId, ordersAt, rootOf } from './document'
+import { copiedCableOps } from './cable'
 import { cloneOps, rejoinOps } from './groups'
 import { moveOps, nodePrimitives } from './kinds'
 import { applyOps, OpError, type NodeInput, type Op } from './ops'
@@ -152,13 +153,13 @@ export function detachInstance(doc: Document, instanceId: string, registry: Regi
   const made: Op[] = []
   const all = new Map<string, string>()
   const copies = parts.map((part) => {
-    const copy = cloneOps(doc, part.id, placement, into)
+    const copy = cloneOps(doc, part.id, placement, into, true)
     made.push(...copy.ops.map(onLayer))
     for (const [from, to] of copy.copies) all.set(from, to)
     return copy.id
   })
   // A link between parts joins their copies, after them.
-  ops.push(...rejoinOps(made, all))
+  ops.push(...copiedCableOps(doc, rejoinOps(made, all), all))
   if (!kept) ops.push(...copies.map((id, i): Op => ({ op: 'update_node', id, patch: { order: orders[i] } })))
   ops.push({ op: 'remove_node', id: instanceId })
   const moved = applyOps(doc, ops)
@@ -268,7 +269,7 @@ export function transplantOps(
       links.push({ ...op, node: { ...op.node, of } })
     } else rest.push(op)
   }
-  return { ops: [...rest, ...links], top, ids }
+  return { ops: copiedCableOps(target, [...rest, ...links], ids), top, ids }
 }
 
 /**

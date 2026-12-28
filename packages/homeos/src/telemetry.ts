@@ -9,6 +9,9 @@
  * Pure: no Node and no DOM.
  */
 
+import { guardFormula, unguardFormula } from './csv'
+import { HA_CSV_HEADER } from './ha'
+
 export type Quantity = 'temperature' | 'power' | 'energy' | 'humidity' | 'percent' | 'binary' | 'text' | 'other'
 export type DataKind = 'measured' | 'estimated' | 'derived' | 'manual' | 'forecast' | 'unknown'
 export type GapReason = 'unknown' | 'unavailable' | 'empty'
@@ -479,9 +482,10 @@ export function previewImport(text: string, options: ImportOptions = {}): Import
       preview.warnings.push((error as Error).message)
       return preview
     }
-    // Our own export guards formulas with an apostrophe (see `exportCsv`); other files are left as written.
-    const ours = ['canonical_value', 'canonical_unit'].every((name) => rows[0]?.includes(name))
-    const unguard = (s: string) => (ours && s.startsWith("'") && FORMULA.test(s) ? s.slice(1) : s)
+    // Our own exports guard formulas with an apostrophe (`guardFormula`); other files are left as written.
+    const fromHa = rows[0]?.join(',') === HA_CSV_HEADER
+    const ours = fromHa || ['canonical_value', 'canonical_unit'].every((name) => rows[0]?.includes(name))
+    const unguard = (s: string) => (ours ? unguardFormula(s) : s)
     const header = (rows[0] ?? []).map((h) => unguard(h).trim().toLowerCase())
     const probe: Raw = Object.fromEntries(header.map((h) => [h, '']))
     if (!column(probe, 'timestamp', options) || !column(probe, 'value', options) || (!column(probe, 'entityId', options) && !options.entityIdValue)) {
@@ -497,7 +501,10 @@ export function previewImport(text: string, options: ImportOptions = {}): Import
       if (cells.length === 1 && cells[0].trim() === '') return
       preview.totalRows++
       if (cells.length !== header.length) return reject(i + 2, 'wrong number of columns')
-      const out = readRecord(Object.fromEntries(header.map((h, j) => [h, unguard(cells[j])])), options)
+      const record = Object.fromEntries(header.map((h, j) => [h, unguard(cells[j])]))
+      // `ha-sync` writes "state" there, what a reading is in Home Assistant and no kind of data here.
+      if (fromHa && record.data_kind === 'state') delete record.data_kind
+      const out = readRecord(record, options)
       if (typeof out === 'string') reject(i + 2, out)
       else read.push(out)
     })
@@ -671,12 +678,9 @@ export function suggestMappings(ids: readonly string[], nodes: readonly PlanNode
 
 const CSV_COLUMNS = ['entity_id', 'timestamp', 'value', 'unit', 'data_kind', 'source', 'interval_start', 'interval_end', 'aggregation', 'statistic_type', 'original_timestamp', 'source_timezone', 'unit_source', 'canonical_value', 'canonical_unit']
 
-/** Text a spreadsheet would run as a formula (a number with a sign is not), or an already guarded one. */
-const FORMULA = /^'*[=+\-@\t\r]/
-
 const cell = (v: unknown) => {
   const text = v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)
-  const s = FORMULA.test(text) && !NUMBER.test(text) ? `'${text}` : text
+  const s = guardFormula(text)
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

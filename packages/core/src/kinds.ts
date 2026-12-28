@@ -1,3 +1,4 @@
+import { cableDash, cableLabelPrims } from './cable'
 import { childrenOf, isVisible, leavesOf, levelBelow, rootOf } from './document'
 import { footprintOf } from './derive/footprint'
 import { movePlanViewHandle, planLookedAt, planViewHandles, planViewMark, planViewPrimitives } from './planview'
@@ -1189,7 +1190,11 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
     beside: (node, p) => besidePath([node.a, node.b], false, p),
   },
   polyline: {
-    primitives: (node) => [{ kind: 'path', points: curveOf(node.points, node.closed, node.smooth), closed: node.closed }, ...(node.closed ? [] : endMarkers(node.points, node))],
+    // A cable run is drawn by the line of its cable's type, and labelled.
+    primitives: (node) => {
+      const points = curveOf(node.points, node.closed, node.smooth)
+      return [{ kind: 'path', points, closed: node.closed, ...(node.cable ? { dash: cableDash(node.cable.type) } : {}) }, ...(node.closed ? [] : endMarkers(node.points, node)), ...(node.cable ? cableLabelPrims(node.cable, points) : [])]
+    },
     move: (node, d) => ({ points: node.points.map((p) => add(p, d)) }),
     handles: (node) => node.points,
     moveHandle: (node, index, p) => ({ points: node.points.map((q, i) => (i === index ? p : q)) }),

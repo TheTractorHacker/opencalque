@@ -12197,3 +12197,315 @@ button.turn-status:hover {
   margin-left: 0;
   opacity: 1;
 }
+
+/* A cable run's Properties: a drop on one row (its point, its length, a button to take it away), and what is wrong with the run. */
+.cable-drop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px var(--inset);
+}
+
+.cable-drop > * {
+  min-width: 0;
+}
+
+.cable-drop .field {
+  display: flex;
+  margin: 0;
+  padding: 0;
+}
+
+.cable-drop .field > span {
+  display: none;
+}
+
+.cable-drop .field > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.cable-drop input {
+  width: 100%;
+  min-width: 0;
+}
+
+.cable-warnings {
+  list-style: none;
+  margin: 4px 0;
+  padding: 0 12px 0 var(--inset);
+}
+
+.cable-warnings li {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.cable-warnings svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* HomeOS planner */
+
+:root {
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+}
+
+:root[data-theme='dark'] {
+  --series-1: #3987e5;
+  --series-2: #d95926;
+}
+
+.dialog.homeos {
+  display: flex;
+  flex-direction: column;
+  width: min(1040px, calc(100vw - 32px));
+  height: min(760px, 82vh);
+  max-height: 82vh;
+  overflow: hidden;
+}
+
+/* The window starts higher than the others: it is tall. */
+.palette-backdrop:has(> .dialog.homeos) {
+  padding-top: 8vh;
+}
+
+.homeos > .segments {
+  flex: none;
+  margin: 4px 20px 10px;
+}
+
+.homeos-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.homeos-body > .homeos-empty {
+  padding: 0 20px;
+}
+
+.homeos-head,
+.homeos-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.homeos-head {
+  justify-content: space-between;
+}
+
+.homeos-body .homeos-actions {
+  margin: 8px 0;
+}
+
+.homeos .homeos-head .homeos-actions {
+  margin: 4px 0;
+}
+
+.homeos .pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.homeos h4 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+}
+
+.homeos .pref-field {
+  max-width: 560px;
+}
+
+.homeos .pref-field > span {
+  width: 220px;
+}
+
+.homeos-table {
+  max-height: 320px;
+  overflow: auto;
+  margin: 8px 0;
+}
+
+.homeos-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.homeos-table th,
+.homeos-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.homeos-table th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: normal;
+}
+
+.homeos-table .number {
+  text-align: right;
+}
+
+.homeos-table input:not([type='checkbox']),
+.homeos-table .homeos-select,
+.homeos-pair > input {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.homeos-table input:not([type='checkbox']) {
+  width: 110px;
+}
+
+.homeos-mapping {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.homeos-pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.homeos-pair > .pref-field {
+  width: 560px;
+}
+
+.homeos-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.homeos-empty {
+  color: var(--muted);
+}
+
+.homeos-log {
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
+  font-size: 11px;
+}
+
+.homeos-error {
+  color: var(--danger-text);
+}
+
+.homeos-list {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
+.homeos-banner {
+  margin: 4px 0 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+}
+
+.homeos-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.homeos-badge.measured {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.homeos-badge.missing {
+  color: var(--danger-text);
+}
+
+.homeos-figure {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+}
+
+.homeos-verdict.short {
+  color: var(--danger-text);
+}
+
+.homeos-verdict.unknown {
+  color: var(--muted);
+}
+
+.homeos-chart {
+  margin: 8px 0;
+}
+
+.homeos-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+}
+
+.homeos-chart text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.homeos-chart .grid {
+  stroke: var(--border);
+}
+
+.homeos-chart .cursor {
+  stroke: var(--muted);
+  stroke-dasharray: 3 3;
+}
+
+.homeos-chart .gap {
+  fill: var(--hover);
+}
+
+.homeos-chart .hit {
+  fill: transparent;
+}
+
+.homeos-chart figcaption {
+  display: flex;
+  gap: 16px;
+  color: var(--muted);
+}
+
+.homeos-chart figcaption span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.homeos-chart figcaption i {
+  width: 14px;
+  height: 3px;
+}

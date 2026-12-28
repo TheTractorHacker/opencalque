@@ -4,6 +4,8 @@ import { cpSync, existsSync, readFileSync } from 'node:fs'
 import { appendFile, copyFile, mkdir, readdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { agentCommand, startBridge, type Bridge } from './bridge'
+import { createEnergyPlus } from './energyPlus'
+import { createHomeAssistant } from './homeAssistant'
 import { FIELD_EDITS, FIRST_MENUS, menuTemplate } from './menu'
 import { proxyConfig } from './proxy'
 import { withExtension } from './savePath'
@@ -39,6 +41,8 @@ let labels = {
   connectDetail: 'OpenCalque reaches an AI service only at an address set in Preferences. Allow it if you entered this address yourself.',
   allow: 'Allow',
   deny: 'Do not allow',
+  connectHome: 'Send the Home Assistant token to {url}?',
+  connectHomeDetail: 'The app will only read from it. Allow it if you entered this address yourself.',
 }
 /** The runs of the Claude CLI under way: the Assistant's, and an expert's beside it. */
 const claudes = new Set<ChildProcess>()
@@ -323,6 +327,29 @@ async function keepSecret(name: string, value: string): Promise<void> {
   else delete secrets[name]
   await writeFile(secretsFile, JSON.stringify(secrets))
 }
+
+/** Read-only Home Assistant (homeAssistant.ts), its token encrypted as the assistant's keys are. */
+const homeAssistant = createHomeAssistant({
+  file: join(app.getPath('userData'), 'home-assistant.json'),
+  canEncrypt,
+  encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
+  decrypt: (text) => safeStorage.decryptString(Buffer.from(text, 'base64')),
+  fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit' }),
+  async allow(url) {
+    const { response } = await dialog.showMessageBox({ type: 'question', message: labels.connectHome.replace('{url}', url), detail: labels.connectHomeDetail, buttons: [labels.allow, labels.deny], defaultId: 1, cancelId: 1 })
+    return response === 0
+  },
+})
+
+/** EnergyPlus runs (energyPlus.ts), of the program the person picked. */
+const energyPlus = createEnergyPlus({
+  file: join(app.getPath('userData'), 'energyplus.json'),
+  async pick(kind, title) {
+    const filters = kind === 'weather' ? [{ name: 'EPW', extensions: ['epw'] }] : process.platform === 'win32' ? [{ name: 'EnergyPlus', extensions: ['exe'] }] : []
+    const result = await dialog.showOpenDialog({ title, properties: ['openFile'], filters })
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  },
+})
 
 async function read(path: string) {
   granted.add(path)
@@ -678,6 +705,21 @@ app.whenReady().then(() => {
     bridgeCalls.delete(id)
   })
 
+  ipcMain.handle('ha:settings', () => homeAssistant.settings())
+  ipcMain.handle('ha:save', (_, input: { url?: unknown; token?: unknown }) => homeAssistant.save(input))
+  ipcMain.handle('ha:test', () => homeAssistant.test())
+  ipcMain.handle('ha:entities', () => homeAssistant.entities())
+  ipcMain.handle('ha:history', (event, request: { entityIds?: unknown; start?: unknown; end?: unknown }) =>
+    homeAssistant.history(request, (progress) => !event.sender.isDestroyed() && event.sender.send('ha:progress', progress)),
+  )
+  ipcMain.on('ha:cancel', () => homeAssistant.cancel())
+
+  ipcMain.handle('energyplus:setup', () => energyPlus.setup())
+  ipcMain.handle('energyplus:chooseExecutable', (_, title: unknown) => energyPlus.chooseExecutable(String(title)))
+  ipcMain.handle('energyplus:chooseWeather', (_, title: unknown) => energyPlus.chooseWeather(String(title)))
+  ipcMain.handle('energyplus:run', (event, epjson: unknown) => energyPlus.run(epjson, (line) => !event.sender.isDestroyed() && event.sender.send('energyplus:line', line)))
+  ipcMain.on('energyplus:cancel', () => energyPlus.cancel())
+
   // A newer version of the app: looked for when the window asks (updates.ts).
   ipcMain.on('update:listen', (event) => listen(event.sender))
   ipcMain.on('update:check', () => checkForUpdate())
@@ -687,7 +729,12 @@ app.whenReady().then(() => {
 })
 
 // The door for agents closes with the app, and the file that says where it was goes with it.
-app.on('will-quit', () => bridge?.stop())
+app.on('will-quit', () => {
+  bridge?.stop()
+  // EnergyPlus runs in a process group of its own, which would outlive the app.
+  energyPlus.cancel()
+  homeAssistant.cancel()
+})
 
 // Unless the windows closed to install an update, which then quits the app itself.
 app.on('window-all-closed', () => installOnClose() || app.quit())

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 import { parseDocument } from '@opencalque/core'
 import { align, calibrate, loadDataset, metricsOf, residualsBy, snapshotDataset, type Sample } from '../src/calibration'
-import { EnergyInputError, generateEpjson, parseEnergyPlusCsv, summarizeZones, type GenerateOptions } from '../src/energyplus'
+import { EnergyInputError, energyPlusSamples, generateEpjson, parseEnergyPlusCsv, summarizeZones, type GenerateOptions } from '../src/energyplus'
 import { runEnergyPlus } from '../src/node/energyplus-run'
 
 const raw = () => JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/energy-two-rooms.opencalque', import.meta.url)), 'utf8'))
@@ -156,6 +156,28 @@ describe('EnergyPlus output', () => {
     expect(results.series[1].values).toEqual([3600000, null])
     expect(summarizeZones(results, zones)[0]).toMatchObject({ minTemperatureC: 19, maxTemperatureC: 20, heatingKwh: null, coolingKwh: null })
     expect(summarizeZones(parseEnergyPlusCsv(csv.replace('19,\n', '19,3600000\n')), zones)[0].heatingKwh).toBe(2)
+  })
+
+  it('becomes samples in standard time, a gap or a zone not in the file staying null', () => {
+    const results = parseEnergyPlusCsv(csv.replace('01/21  02:00:00', '07/21  24:00:00'))
+    const others = [...zones, { ...zones[0], zone: 'Z2', roomId: 's' }]
+    // Los Angeles is 8 hours behind in winter, and EnergyPlus keeps to that in July.
+    expect(energyPlusSamples(results, others, { year: 2027, timezone: 'America/Los_Angeles' })).toEqual([
+      { time: '2027-01-21T09:00:00.000Z', room: 'r', value: 20 },
+      { time: '2027-07-22T08:00:00.000Z', room: 'r', value: 19 },
+      { time: '2027-01-21T09:00:00.000Z', room: 's', value: null },
+      { time: '2027-07-22T08:00:00.000Z', room: 's', value: null },
+    ])
+    const energy = energyPlusSamples(results, zones, { year: 2027, timezone: 1, variable: 'nothing', roomOf: (z) => z.roomName })
+    expect(energy[0]).toEqual({ time: '2027-01-21T00:00:00.000Z', room: 'Living', value: null })
+  })
+
+  it('goes into the next year past December, and refuses times it cannot place', () => {
+    const over = parseEnergyPlusCsv(csv.replace('01/21  01:00:00', '12/31  24:00:00').replace('01/21  02:00:00', '01/01  01:00:00'))
+    expect(energyPlusSamples(over, zones, { year: 2026, timezone: 0 }).map((s) => s.time)).toEqual(['2027-01-01T00:00:00.000Z', '2027-01-01T01:00:00.000Z'])
+    const leap = parseEnergyPlusCsv(csv.replace('01/21  01:00:00', '02/29  01:00:00'))
+    expect(() => energyPlusSamples(leap, zones, { year: 2027, timezone: 0 })).toThrow('There is no')
+    expect(() => energyPlusSamples({ times: ['January'], series: [] }, zones, { year: 2027, timezone: 0 })).toThrow()
   })
 
   it('refuses what is not it', () => {
