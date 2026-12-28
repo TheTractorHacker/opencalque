@@ -98,7 +98,7 @@ A new document always starts with page `page_1` and layer `layer_1`, so a script
 
 ### From the command line
 
-Everything the editor does to a drawing, a script can do too. The CLI is on npm as [`opencalque`](https://www.npmjs.com/package/opencalque): with Node 22 or later, `npx opencalque <command>` runs it with nothing else to install. From a checkout of this repository (see [Run from source](../README.md#run-from-source)), `pnpm opencalque <command>` runs the same code, as below. It is not installed with the app.
+Everything the editor does to a drawing, a script can do too. The CLI runs from a copy of the source, after `pnpm install` (it is not published on npm; the `opencalque` package there is the upstream project's):
 
 ```sh
 pnpm opencalque new plan.opencalque "My plan"
@@ -141,15 +141,15 @@ OpenCalque serves drawings to an agent over [MCP](https://modelcontextprotocol.i
 claude mcp add opencalque-live -- "C:\Users\you\AppData\Local\Programs\OpenCalque\OpenCalque.exe" --mcp
 ```
 
-On macOS the app cannot be its own MCP server (macOS stops it when an agent's sandbox keeps it from the window server), so the command runs the npm package of the app's version instead, which needs Node 22 or later (`npx -y opencalque@<version> mcp --live`).
+On macOS the app cannot be its own MCP server (macOS stops it when an agent's sandbox keeps it from the window server): run `pnpm --silent -C /path/to/opencalque opencalque mcp --live` from a copy of the source.
 
 **Drawings on disk**, with Node 22 or later:
 
 ```sh
-claude mcp add opencalque -- npx -y opencalque mcp
+claude mcp add opencalque -- pnpm --silent -C /path/to/opencalque opencalque mcp
 ```
 
-For any other MCP client (Claude Desktop, Cursor, VS Code, Gemini CLI…), the command is the app with `--mcp` (on macOS, `npx` with `-y opencalque mcp --live`), or `npx` with `-y opencalque mcp`. Give the agent absolute paths.
+For any other MCP client (Claude Desktop, Cursor, VS Code, Gemini CLI…), the command is the app with `--mcp` (not on macOS), or `pnpm` with `--silent -C /path/to/opencalque opencalque mcp` (add `--live` for the open drawing). Give the agent absolute paths.
 
 What an agent can do depends on where it works:
 

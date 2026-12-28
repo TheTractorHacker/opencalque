@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 /**
- * Tests of the editor as people use it: the production web build, served as opencalque.com serves
+ * Tests of the editor as people use it: the production web build, served as a host would serve
  * it (with its Content-Security-Policy), driven in Chromium with real clicks and keys. Run with
  * `pnpm e2e`, which builds first. The desktop shell adds only file dialogs and a window around
  * the same page; `pnpm smoke` drives it.

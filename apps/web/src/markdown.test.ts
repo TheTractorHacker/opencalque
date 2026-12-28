@@ -51,9 +51,9 @@ describe('Markdown as answers are written', () => {
 
   it('links only web addresses', () => {
     expect(inlines('[click](javascript:alert(1))')).toEqual([{ type: 'text', text: '[click](javascript:alert(1))' }])
-    expect(inlines('see https://opencalque.com.')).toEqual([
+    expect(inlines('see https://example.com.')).toEqual([
       { type: 'text', text: 'see ' },
-      { type: 'link', href: 'https://opencalque.com', children: [{ type: 'text', text: 'https://opencalque.com' }] },
+      { type: 'link', href: 'https://example.com', children: [{ type: 'text', text: 'https://example.com' }] },
       { type: 'text', text: '.' },
     ])
     expect(inlines('![Picture 1 taken in the app](https://example.com/files/a/picture-1.png)')).toEqual([{ type: 'picture', href: 'https://example.com/files/a/picture-1.png' }])

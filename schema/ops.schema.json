@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://opencalque.com/schema/ops.schema.json",
+  "$id": "https://raw.githubusercontent.com/TheTractorHacker/opencalque/main/schema/ops.schema.json",
   "title": "OpenCalque operations (a list of edits to a drawing)",
   "type": "array",
   "items": {

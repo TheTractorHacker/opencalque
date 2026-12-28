@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://opencalque.com/schema/extension.schema.json",
+  "$id": "https://raw.githubusercontent.com/TheTractorHacker/opencalque/main/schema/extension.schema.json",
   "title": "OpenCalque extension written as data",
   "type": "object",
   "properties": {

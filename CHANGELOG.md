@@ -16,6 +16,7 @@ heading per version, then `### New`, `### Improved` or `### Fixed` with one line
 
 ### Improved
 - HomeOS Planner does not look for updates and sends no reports: the Feedback window and the update check are gone.
+- HomeOS Planner is a project of its own: nothing is published to npm or the MCP registry, and the command line and MCP server run from a copy of the source.
 
 ## 2.31.0 — 2026-12-26
 

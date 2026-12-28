@@ -1,6 +1,6 @@
 # Every push to main and every pull request is type-checked, tested, built, and driven in a
 # browser (e2e/). Nothing is published from here: the web editor goes out with a release, from
-# its version tag (release.yml), so a push or a merge to main never changes opencalque.com.
+# its version tag (release.yml), so a push or a merge to main never publishes anything.
 name: CI
 
 on:
@@ -26,7 +26,7 @@ jobs:
       - run: pnpm test
       # Also writes the site around the editor (about/, llms.txt, schema/): packages/cli/src/build-site.ts.
       - run: pnpm build:web
-      # The package a version tag publishes on npm (release.yml) must bundle and start.
+      # The bundled CLI and MCP server (not published) must bundle and start.
       - run: pnpm package:npm && node packages/cli/npm/dist/cli.js --version
       # The licences shown under About and shipped with the installers are those of what the build holds.
       - run: pnpm notices --check

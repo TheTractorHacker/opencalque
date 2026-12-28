@@ -4,15 +4,14 @@ import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 
 /*
- * The CLI as the package `opencalque` on npm, so that `npx -y opencalque mcp` gives any agent the
- * drawing tools with nothing to clone or install. The workspace's packages export their TypeScript
- * source, which npm cannot install, so the CLI is bundled whole into `dist/cli.js`, with what it
- * uses of others; only the renderer, a native module with a build for each system, stays a
- * dependency. Beside it: Noto Sans (fonts.ts), the licences of what the bundle holds, and the
- * `server.json` that lists the package in the MCP registry.
+ * The CLI and MCP server bundled as one package, `opencalque`, that runs with Node alone. It is not
+ * published: the name on npm is the upstream project's, so the manifest is marked private, which
+ * `npm publish` refuses. The workspace's packages export their TypeScript source, so the CLI is
+ * bundled whole into `dist/cli.js`, with what it uses of others; only the renderer, a native module
+ * with a build for each system, stays a dependency. Beside it: Noto Sans (fonts.ts) and the licences
+ * of what the bundle holds.
  *
  *   pnpm package:npm                    writes packages/cli/npm
- *   cd packages/cli/npm && npm publish  (the release workflow does it on a version tag)
  */
 
 const cli = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -22,10 +21,7 @@ const out = join(cli, 'npm')
 const pkg = JSON.parse(readFileSync(join(cli, 'package.json'), 'utf8')) as { version: string; dependencies: Record<string, string> }
 const version = pkg.version
 
-/** The name the MCP registry knows the server by: it proves itself through the GitHub account that holds the repository. */
-const MCP_NAME = 'io.github.laurent512/opencalque'
-const REPOSITORY = 'https://github.com/laurent512/opencalque'
-/** The registry takes at most 100 characters. */
+const REPOSITORY = 'https://github.com/TheTractorHacker/opencalque'
 const DESCRIPTION = 'Draw 2D floor plans as JSON: walls, doors, rooms, furniture. Check, measure, export PDF, DXF, SVG.'
 
 rmSync(out, { recursive: true, force: true })
@@ -55,9 +51,9 @@ writeFileSync(
     {
       name: 'opencalque',
       version,
+      private: true,
       description: DESCRIPTION,
-      keywords: ['floor plan', 'floorplan', 'architecture', 'cad', '2d', 'drawing', 'mcp', 'mcp-server', 'model context protocol', 'ai agent', 'dxf', 'svg', 'pdf', 'json'],
-      homepage: 'https://opencalque.com',
+      homepage: REPOSITORY,
       repository: { type: 'git', url: `git+${REPOSITORY}.git`, directory: 'packages/cli' },
       bugs: `${REPOSITORY}/issues`,
       license: 'MIT',
@@ -65,26 +61,7 @@ writeFileSync(
       bin: { opencalque: 'dist/cli.js' },
       files: ['dist', 'fonts', 'THIRD-PARTY-NOTICES.txt'],
       engines: { node: '>=22' },
-      mcpName: MCP_NAME,
       dependencies: { '@resvg/resvg-js': pkg.dependencies['@resvg/resvg-js'] },
-    },
-    null,
-    2,
-  ) + '\n',
-)
-
-writeFileSync(
-  join(out, 'server.json'),
-  JSON.stringify(
-    {
-      $schema: 'https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json',
-      name: MCP_NAME,
-      title: 'OpenCalque',
-      description: DESCRIPTION,
-      websiteUrl: 'https://opencalque.com',
-      repository: { url: REPOSITORY, source: 'github', subfolder: 'packages/cli' },
-      version,
-      packages: [{ registryType: 'npm', identifier: 'opencalque', version, transport: { type: 'stdio' }, packageArguments: [{ type: 'positional', value: 'mcp' }] }],
     },
     null,
     2,

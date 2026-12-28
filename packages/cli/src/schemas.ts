@@ -1,7 +1,7 @@
 import { documentJsonSchema, extensionJsonSchema, opsJsonSchema } from '@opencalque/core'
 
-/** Where the schemas are published: the web build serves them there (`build-site.ts`), and SchemaStore points to them. */
-export const SCHEMA_URL = 'https://opencalque.com/schema/'
+/** Where the schemas are published: the repository's `schema/`, as `$id` names them. No drawing refers to it. */
+export const SCHEMA_URL = 'https://raw.githubusercontent.com/TheTractorHacker/opencalque/main/schema/'
 
 /**
  * The JSON Schemas of documents, operations and extensions written as data, by file name, as

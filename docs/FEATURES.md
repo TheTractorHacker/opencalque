@@ -123,9 +123,9 @@ Last updated: 2026-11-11 (after 1.8.0).
 - The person sees the same list in the **Problems panel** (File › Check the drawing), checked again as the drawing changes, each problem a click away, and ignored when it is meant (kept in the drawing, `accepted` on the nodes it names, so agents are not told of it either); a height typed in the wrong unit (a wall many storeys high, an object far above its floor) is also said in the menu bar, whatever is open.
 
 ### Agents
-- An **MCP server** with the assistant's tools. The installed desktop app is one (`--mcp`), for the drawing open in it, where each edit can be undone: off until turned on in Preferences › AI, which gives the command that connects Claude Code. On files, `npx -y opencalque mcp` (the CLI on npm) or `opencalque mcp` from a checkout.
-- In the CLI: `check`, `quantities`, `png` and `guide`. An edit applied there makes the same drawing as in the editor. The CLI is on npm (`npx opencalque`).
-- opencalque.com serves `/about/`, `/llms.txt`, `/llms-full.txt` (the format for a model, with an example drawing) and the JSON Schemas at `/schema/`, for search engines and models that do not run the editor.
+- An **MCP server** with the assistant's tools. The installed desktop app is one (`--mcp`), for the drawing open in it, where each edit can be undone: off until turned on in Preferences › AI, which gives the command that connects Claude Code. On files, `pnpm --silent opencalque mcp` from a checkout.
+- In the CLI: `check`, `quantities`, `png` and `guide`. An edit applied there makes the same drawing as in the editor. The CLI runs from a checkout (`pnpm opencalque`); it is not published.
+- A hosted web build serves `/about/`, `/llms.txt`, `/llms-full.txt` (the format for a model, with an example drawing) and the JSON Schemas at `/schema/`, for search engines and models that do not run the editor.
 
 ### Application
 - Desktop app (Windows, macOS, Linux) and web app from the same code, with **installers** built and attached to a GitHub release for each version tag.
