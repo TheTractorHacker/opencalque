@@ -303,6 +303,52 @@ const pageIcon = z
     'The picture the list of pages shows beside it, by name: page, building, house, floor, roof, site, garden, interior, kitchen, bathroom, bedroom, garage, office, shop, details, furniture, mood, map. Left out, a page is shown as a sheet, one with levels as a building, a level as a floor. Never drawn.',
   )
 
+const cableText = z.string().max(200).optional()
+
+/** One end of a cable: the object it goes to, and which of its ports. */
+const CableEndSchema = z.object({
+  node: Id.describe('Id of the object this end goes to. It may name one since removed: the run is then reported as disconnected.'),
+  port: cableText.describe('The port or jack there, as labelled: "12". For a bundle, a range or a list: "5-8", "1,3".'),
+})
+
+/**
+ * What makes a polyline a cable run. Kinds, statuses and pathways are free text so that a value
+ * added later never stops a drawing from opening; what reads them says which ones it does not know.
+ */
+export const CableSchema = z
+  .object({
+    id: z.string().min(1).max(64).describe('The cable ID, unique in the drawing: "C001".'),
+    type: cableText.describe("'Cat5e', 'Cat6', 'Cat6A', 'fiber', 'coax', 'alarm', 'audio' or 'custom'."),
+    customType: cableText.describe("What it is, when the type is 'custom'."),
+    count: z.number().int().min(1).max(1000).optional().describe('How many individual cables follow this route together, each as long as the route. 1 when left out.'),
+    from: CableEndSchema.optional(),
+    to: CableEndSchema.optional(),
+    colour: cableText.describe('The colour of the jacket.'),
+    status: cableText.describe("'planned', 'installed', 'tested', 'failed' or 'retired'."),
+    installDate: cableText.describe("As 'YYYY-MM-DD'."),
+    pathway: cableText.describe("'accessible', 'attic', 'ceiling', 'wall' or 'unknown'."),
+    z: z
+      .array(z.number().min(-1e6).max(1e6).nullable())
+      .max(10000)
+      .optional()
+      .describe('The height of the route at each of the points, in mm over the floor of its plan, in their order; null where not known.'),
+    drops: z
+      .array(z.object({ at: z.number().int().min(0).describe('Which point of the route, 0 the first.'), length: z.number().min(0).max(1e6).describe('The vertical run there, in mm.') }))
+      .max(1000)
+      .optional()
+      .describe('Vertical runs not drawn on the plan, from the route to what it serves. A segment next to one that also changes height in "z" is counted flat.'),
+    measuredLength: z.number().positive().max(1e8).optional().describe('The length of one cable as measured once pulled, in mm, its slack included. It takes the place of the estimate.'),
+    serviceLoop: z.number().min(0).max(1e6).optional().describe('Slack left on each cable, both ends together, in mm.'),
+    waste: z.number().min(0).max(100).optional().describe('Allowance for offcuts when buying, in percent.'),
+    vlan: z.number().int().min(1).max(4094).optional(),
+    switchPort: CableEndSchema.optional().describe('The switch port it ends up on, a logical association only: the cable need not reach the switch itself.'),
+    testResult: z.object({ result: z.string().max(200).describe("'pass', 'fail' or 'not-tested'."), date: cableText, notes: z.string().max(2000).optional() }).optional(),
+    notes: z.string().max(5000).optional(),
+  })
+  .describe('A cable, or a bundle of cables, along a polyline.')
+
+export type Cable = z.infer<typeof CableSchema>
+
 export const NodeSchema = z
   .discriminatedUnion('type', [
     z
@@ -412,6 +458,7 @@ export const NodeSchema = z
         startMarker: tip.describe("Symbol at the first point of an open polyline. Defaults to 'none'."),
         endMarker: tip.describe("Symbol at its last point. Defaults to 'none'."),
         markerSize,
+        cable: CableSchema.optional().describe('Makes the line a cable run.'),
       })
       .describe('A line through several points; closed, it is a polygon.'),
     z

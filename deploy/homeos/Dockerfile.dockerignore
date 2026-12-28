@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/out
+.git
+.claude
+**/.env
+**/.env.*
+**/homeos-data
+**/*.log
+test-results
+playwright-report
+packages/bench/drawings
+packages/evals/results

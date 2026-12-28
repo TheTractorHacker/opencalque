@@ -1,0 +1,26 @@
+# docker compose -f deploy/homeos/compose.yaml up -d --build
+name: homeos
+services:
+  homeos:
+    build:
+      context: ../..
+      dockerfile: deploy/homeos/Dockerfile
+    restart: unless-stopped
+    # Reachable from this machine only. To serve a network, put a TLS proxy in front (README).
+    ports:
+      - '127.0.0.1:8787:8787'
+    environment:
+      HOMEOS_ORIGIN: ${HOMEOS_ORIGIN:-http://localhost:8787,http://127.0.0.1:8787}
+      HOMEOS_SECURE: ${HOMEOS_SECURE:-0}
+      HOMEOS_TRUST_PROXY: ${HOMEOS_TRUST_PROXY:-0}
+      # Read only while there is no account yet.
+      HOMEOS_ADMIN_USER: ${HOMEOS_ADMIN_USER:-}
+      HOMEOS_ADMIN_PASSWORD: ${HOMEOS_ADMIN_PASSWORD:-}
+    volumes:
+      - data:/data
+    user: node
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+volumes:
+  data:

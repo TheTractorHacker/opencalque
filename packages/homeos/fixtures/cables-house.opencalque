@@ -1,0 +1,231 @@
+{
+  "format": "opencalque",
+  "version": 19,
+  "id": "doc_15vvd0xm8v",
+  "name": "Sample cable house (invented)",
+  "unit": "mm",
+  "layers": {
+    "layer_1": {
+      "id": "layer_1",
+      "name": "Layer 1",
+      "order": "a0"
+    }
+  },
+  "nodes": {
+    "page_1": {
+      "id": "page_1",
+      "type": "page",
+      "name": "Page 1",
+      "parent": null,
+      "order": "a0"
+    },
+    "w1": {
+      "id": "w1",
+      "parent": "page_1",
+      "order": "a0",
+      "layer": "layer_1",
+      "type": "wall",
+      "a": {
+        "x": 0,
+        "y": 0
+      },
+      "b": {
+        "x": 8000,
+        "y": 0
+      },
+      "thickness": 100
+    },
+    "w2": {
+      "id": "w2",
+      "parent": "page_1",
+      "order": "a1",
+      "layer": "layer_1",
+      "type": "wall",
+      "a": {
+        "x": 8000,
+        "y": 0
+      },
+      "b": {
+        "x": 8000,
+        "y": 4000
+      },
+      "thickness": 100
+    },
+    "w3": {
+      "id": "w3",
+      "parent": "page_1",
+      "order": "a2",
+      "layer": "layer_1",
+      "type": "wall",
+      "a": {
+        "x": 8000,
+        "y": 4000
+      },
+      "b": {
+        "x": 0,
+        "y": 4000
+      },
+      "thickness": 100
+    },
+    "w4": {
+      "id": "w4",
+      "parent": "page_1",
+      "order": "a3",
+      "layer": "layer_1",
+      "type": "wall",
+      "a": {
+        "x": 0,
+        "y": 4000
+      },
+      "b": {
+        "x": 0,
+        "y": 0
+      },
+      "thickness": 100
+    },
+    "w5": {
+      "id": "w5",
+      "parent": "page_1",
+      "order": "a4",
+      "layer": "layer_1",
+      "type": "wall",
+      "a": {
+        "x": 4000,
+        "y": 0
+      },
+      "b": {
+        "x": 4000,
+        "y": 4000
+      },
+      "thickness": 100
+    },
+    "r1": {
+      "id": "r1",
+      "name": "Office",
+      "parent": "page_1",
+      "order": "a5",
+      "layer": "layer_1",
+      "type": "room",
+      "x": 2000,
+      "y": 2000
+    },
+    "r2": {
+      "id": "r2",
+      "name": "Utility",
+      "parent": "page_1",
+      "order": "a6",
+      "layer": "layer_1",
+      "type": "room",
+      "x": 6000,
+      "y": 2000
+    },
+    "rack": {
+      "id": "rack",
+      "name": "Rack A",
+      "parent": "page_1",
+      "order": "a7",
+      "layer": "layer_1",
+      "type": "parametric",
+      "kind": "tech.rack",
+      "props": {},
+      "x": 6500,
+      "y": 1500
+    },
+    "panel": {
+      "id": "panel",
+      "name": "Panel A",
+      "parent": "page_1",
+      "order": "a8",
+      "layer": "layer_1",
+      "type": "parametric",
+      "kind": "tech.patchpanel",
+      "props": {
+        "ports": 12
+      },
+      "x": 6500,
+      "y": 1500
+    },
+    "sw": {
+      "id": "sw",
+      "name": "Switch A",
+      "parent": "page_1",
+      "order": "a9",
+      "layer": "layer_1",
+      "type": "parametric",
+      "kind": "tech.switch",
+      "props": {
+        "ports": 8
+      },
+      "x": 6500,
+      "y": 1600
+    },
+    "jack": {
+      "id": "jack",
+      "name": "Office jack",
+      "parent": "page_1",
+      "order": "aA",
+      "layer": "layer_1",
+      "type": "parametric",
+      "kind": "tech.keystone",
+      "props": {},
+      "x": 500,
+      "y": 1000
+    },
+    "run1": {
+      "id": "run1",
+      "parent": "page_1",
+      "order": "aB",
+      "layer": "layer_1",
+      "type": "polyline",
+      "points": [
+        {
+          "x": 500,
+          "y": 1000
+        },
+        {
+          "x": 6500,
+          "y": 1000
+        },
+        {
+          "x": 6500,
+          "y": 1500
+        }
+      ],
+      "cable": {
+        "id": "C001",
+        "type": "Cat6",
+        "from": {
+          "node": "jack"
+        },
+        "to": {
+          "node": "panel",
+          "port": "1"
+        },
+        "status": "planned",
+        "pathway": "attic",
+        "z": [
+          2700,
+          2700,
+          2700
+        ],
+        "drops": [
+          {
+            "at": 0,
+            "length": 2400
+          },
+          {
+            "at": 2,
+            "length": 1500
+          }
+        ],
+        "serviceLoop": 1000,
+        "waste": 10,
+        "vlan": 10,
+        "switchPort": {
+          "node": "sw",
+          "port": "1"
+        }
+      }
+    }
+  }
+}
