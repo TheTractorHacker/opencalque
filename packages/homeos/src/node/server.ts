@@ -553,7 +553,7 @@ export async function createHomeosServer(options: ServerOptions): Promise<Homeos
     if (names.length === 0) names.push('index.html')
     if (names.some((part) => part === '' || part.startsWith('.') || /[/\\\0]/.test(part))) throw notFound
     // The service worker would keep a copy of the editor that outlives the session.
-    if (names.join('/') === 'sw.js') throw notFound
+    if (names.join('/').toLowerCase() === 'sw.js') throw notFound
     const path = join(webDir, ...names)
     if (!existsSync(path) || !lstatSync(realpathSync(path)).isFile()) throw notFound
     if (!realpathSync(path).startsWith(realpathSync(webDir) + sep)) throw notFound

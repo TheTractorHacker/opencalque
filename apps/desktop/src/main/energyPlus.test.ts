@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { generateEpjson, type GenerateOptions } from '@opencalque/homeos/energyplus'
 import { building } from '../../../../e2e/build'
@@ -43,6 +43,12 @@ describe('EnergyPlus in the desktop app', () => {
     expect(await plus.run(model(winter).epjson)).toMatchObject({ status: 'failed', code: 'noExecutable' })
   })
 
+  it('refuses a program that does not answer as EnergyPlus', async () => {
+    const plus = createEnergyPlus(host([process.execPath]))
+    expect(await plus.chooseExecutable('x')).toMatchObject({ rejected: basename(process.execPath), setup: { executable: null } })
+  })
+
+  // The stand-in is a shell script, which only Unix runs.
   it.skipIf(process.platform === 'win32')('refuses another program, keeps the chosen one, shows the error file and stops on cancel', async () => {
     const other = join(folder, 'other')
     writeFileSync(other, '#!/bin/sh\necho hello\n')

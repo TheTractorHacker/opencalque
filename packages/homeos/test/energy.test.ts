@@ -216,10 +216,10 @@ describe.skipIf(process.platform === 'win32')('the runner, with stand-ins for En
     setTimeout(() => stop.abort(), 200)
     expect((await run(exe, { signal: stop.signal })).status).toBe('cancelled')
   }, 15000)
+})
 
-  it('refuses a missing executable', async () => {
-    await expect(run(join(dir, 'none'))).rejects.toThrow(/not found/)
-  })
+it('refuses a missing executable', async () => {
+  await expect(runEnergyPlus({ input: {}, executable: join(tmpdir(), 'no-such-energyplus') })).rejects.toThrow(/not found/)
 })
 
 const at = (hour: number) => new Date(Date.UTC(2027, 0, 1, hour)).toISOString()

@@ -1,6 +1,8 @@
 # Pushing a tag such as v0.2.0 builds the installers on each system and publishes a release on
 # GitHub with them attached, described by that version's section of CHANGELOG.md. A tag with a
-# hyphen (v1.0.0-rc.1) is published as a pre-release. Nothing is published unless every system built.
+# hyphen (v1.0.0-rc.1) is published as a pre-release. The Windows installers must build for anything to
+# be published; macOS and Linux installers are attached when theirs built. A release already made for
+# the tag (on GitHub's web page) gets the installers added to it.
 name: Release
 
 on:
@@ -19,8 +21,8 @@ jobs:
         # system), on GitHub's own ARM runners.
         os: [windows-latest, macos-latest, ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
-    # The ARM build is the newest: should it fail, the release still goes out with the others.
-    continue-on-error: ${{ matrix.os == 'ubuntu-24.04-arm' }}
+    # Only a failed Windows build holds the release back.
+    continue-on-error: ${{ matrix.os != 'windows-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -72,6 +74,15 @@ jobs:
           # A version with a hyphen (1.0.0-rc.1) is a pre-release.
           prerelease=""
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease="--prerelease"; fi
-          gh release create "$GITHUB_REF_NAME" installers/* --title "HomeOS Planner ${GITHUB_REF_NAME#v}" --notes-file notes.md $prerelease
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" installers/* --clobber
+            # Text written with the release is kept; an empty one gets the changelog's.
+            if [ -z "$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)" ]; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file notes.md
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" installers/* --title "HomeOS Planner ${GITHUB_REF_NAME#v}" --notes-file notes.md $prerelease
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

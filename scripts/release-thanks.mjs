@@ -2,7 +2,8 @@
 // commits since the previous tag name (#n), and the issues those pull requests close, each person
 // as an @mention with the numbers. Reports sent from
 // the app have no author of their own and are thanked together; the owner and bots are left out.
-// Prints nothing when there is nobody to thank. Reads GitHub through `gh` (GH_TOKEN in CI).
+// Prints nothing when there is nobody to thank, nor in a fork: the commits' numbers are the original
+// repository's, and would name other people and link other pages there. Reads GitHub through `gh` (GH_TOKEN in CI).
 // Usage: node scripts/release-thanks.mjs v2.27.0
 import { execFileSync } from 'node:child_process'
 
@@ -16,6 +17,9 @@ if (!tag) {
   console.error('Usage: node scripts/release-thanks.mjs <tag>')
   process.exit(1)
 }
+// GITHUB_REPOSITORY is set by GitHub Actions.
+const repository = process.env.GITHUB_REPOSITORY
+if (repository && repository.split('/')[0].toLowerCase() !== OWNER) process.exit(0)
 const run = (command, args) => execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 
 let range = tag

@@ -6,7 +6,7 @@
 import { spawn, execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve as absolute } from 'node:path'
+import { delimiter, dirname, join, resolve as absolute } from 'node:path'
 import {
   buildOpenFoamCase,
   cfdChecks,
@@ -30,7 +30,7 @@ const TOOLS = ['blockMesh', 'topoSet', 'checkMesh', CFD_SOLVER]
 
 /** The installed OpenFOAM, or null when a tool it takes is not on the PATH. */
 export function detectOpenFoam(env: NodeJS.ProcessEnv = process.env): OpenFoam | null {
-  const path = (env.PATH ?? '').split(':')
+  const path = (env.PATH ?? '').split(delimiter)
   const found = TOOLS.map((tool) => path.find((dir) => dir && existsSync(join(dir, tool))))
   if (!found.every(Boolean)) return null
   let packageVersion: string | null = null
