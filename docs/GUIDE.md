@@ -112,7 +112,7 @@ The assistant (`Ctrl+J`) works with Claude (an API key, or in the desktop app th
 
 ## What is not there yet
 
-- **Installers** are not signed (see [How to use it](../README.md#how-to-use-it) for the one extra click). From 1.1.0, the Windows setup and the Linux AppImage update themselves (the new version is downloaded in the background and installed when the app closes; Preferences can turn this off). On macOS, and with the portable Windows app, the app says when a new version is out and opens its page: download it from there. Anyone on 1.0.0 downloads the next version by hand once.
+- **Installers** are not signed (see [How to use it](../README.md#how-to-use-it) for the one extra click). They do not update themselves or check for updates: download a new version from the [releases page](https://github.com/TheTractorHacker/opencalque/releases) and install it.
 - **Release notes** and the example drawing are in English only. Recent drawings are listed in the desktop app only.
 - **Printing.** PDF export uses the standard fonts of PDF readers for Western European text, and fonts shipped with the app for other scripts, so text is close to the screen but not identical. Pictures other than JPEG and PNG are left out. A sheet cannot yet show a part of the plan at another scale.
 - **Drawing.** Several objects selected together are scaled in proportion only.

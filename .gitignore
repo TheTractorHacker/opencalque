@@ -14,3 +14,5 @@ playwright-report
 packages/cli/npm
 packages/evals/results
 packages/bench/drawings
+# The self-hosted server's data: accounts and floor plans.
+homeos-data/

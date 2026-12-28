@@ -133,12 +133,12 @@ Documents are immutable: `applyOps` returns a new one.
 
 ## Agents: a file or the open drawing
 
-OpenCalque serves drawings to an agent over [MCP](https://modelcontextprotocol.io), with the tools the assistant uses: edit with operations, read, measure, check what came out wrong, and look at a picture of the result. A model with no tools can read [opencalque.com/llms.txt](https://opencalque.com/llms.txt).
+HomeOS Planner serves drawings to an agent over [MCP](https://modelcontextprotocol.io), with the tools the assistant uses: edit with operations, read, measure, check what came out wrong, and look at a picture of the result.
 
 **The drawing open in the desktop app**: turn on *Let agents on this computer work on the open drawing* under Preferences › AI, which gives the command to run once with the real path of your app, for Claude Code and for Codex. With Claude Code on Windows:
 
 ```sh
-claude mcp add opencalque-live -- "C:\Users\you\AppData\Local\Programs\OpenCalque\OpenCalque.exe" --mcp
+claude mcp add homeos-planner-live -- "C:\Users\you\AppData\Local\Programs\HomeOS Planner\HomeOS Planner.exe" --mcp
 ```
 
 On macOS the app cannot be its own MCP server (macOS stops it when an agent's sandbox keeps it from the window server): run `pnpm --silent -C /path/to/opencalque opencalque mcp --live` from a copy of the source.
