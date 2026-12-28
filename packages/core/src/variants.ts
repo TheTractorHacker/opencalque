@@ -56,7 +56,11 @@ export interface Variant {
 /** The parameters of a parametric object, every one given: its own, else its kind's defaults. */
 export function variantProps(node: Pick<NodeOf<'parametric'>, 'kind' | 'props'>, registry: Registry): Record<string, unknown> {
   const kind = registry.parametric.get(node.kind)
-  return kind ? registry.resolveProps(kind, node.props) : node.props
+  if (!kind) return node.props
+  const props = registry.resolveProps(kind, node.props)
+  // What says which one an object is does not tell models apart: it reads as the default.
+  for (const param of kind.params) if (param.instance) props[param.key] = param.default
+  return props
 }
 
 /** The key of a parametric object's model: its kind and its parameters, the defaults filled in. */

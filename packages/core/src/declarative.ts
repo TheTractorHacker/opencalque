@@ -218,6 +218,10 @@ export const DeclarativeExtensionSchema = z
               type: z.enum(['number', 'boolean', 'string']),
               default: z.union([z.number(), z.boolean(), z.string()]),
               options: z.array(z.string()).optional(),
+              instance: z
+                .boolean()
+                .optional()
+                .describe('Says which one an object is, not what model it is (an asset number, a serial number, a network address): objects that differ only in it are one model, and it is never part of a model\'s name in the Components panel or a table of quantities. It is still saved in the drawing.'),
               unit: z
                 .enum(['length', 'angle', 'percent'])
                 .optional()

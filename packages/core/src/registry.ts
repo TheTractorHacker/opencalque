@@ -22,6 +22,12 @@ export interface ParamDef extends LinkedDef {
    */
   type: 'number' | 'boolean' | 'string' | 'list'
   default: ParamValue
+  /**
+   * Says which one an object is rather than what model it is (an asset number, a serial number, a
+   * network address): left out of what tells models apart, so it never shows in the Components
+   * panel or a table of quantities.
+   */
+  instance?: boolean
   /** For a list: the fields of each of its rows, none of them a list. */
   items?: ParamDef[]
   /** For a list: the most rows it is read with, `MOST_ROWS` when it does not say; those past it are left out. */

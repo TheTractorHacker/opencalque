@@ -97,6 +97,10 @@
                     "type": "string"
                   }
                 },
+                "instance": {
+                  "description": "Says which one an object is, not what model it is (an asset number, a serial number, a network address): objects that differ only in it are one model, and it is never part of a model's name in the Components panel or a table of quantities. It is still saved in the drawing.",
+                  "type": "boolean"
+                },
                 "unit": {
                   "description": "'length' marks a number as a length in mm, shown in the unit the user works in; 'angle' as an angle in degrees; 'percent' as a percentage from 0 to 100, set with a slider that keeps it there (expressions should still clamp it: a file may hold any number).",
                   "type": "string",
