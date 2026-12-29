@@ -4,6 +4,38 @@ What changed in each version of HomeOS Planner (and, before 3.0.0, of OpenCalque
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## 3.2.0 — 2026-12-29
+
+### New
+- An equipment palette in a column beside the drawing, which it never covers (the Equipment button there or in the toolbar, HomeOS menu, or a right-click on the plan): cooling and heating, fans, rack and network, power, cameras and sensors, smart home and access, each with its picture, a search and the ones used last. Click one, then click on the plan as many times as wanted; Esc ends. A window air conditioner held anywhere over a window sits in it, however far out the plan is zoomed.
+- One Air leakage choice (tight, average, somewhat leaky, very leaky or your own figure), a Slightly below average insulation level and a Manufactured home or raised floor box, used by both the HVAC estimate and the flow simulation. The simulation works leakage out as heat gained or lost with the outdoor air, not as draughts.
+- The HVAC estimate shows the outdoor design temperature and the totals at the top, warns while people or equipment heat is missing, counts drawn equipment (an unstated server as 200 W, assumed), marks its totals as a lower bound when an enclosed space has no room name, and sets each unit against the rooms it serves. With an outdoor temperature the flow simulation now also passes heat through a ceiling under the sky.
+- HomeOS › Home Assistant settings opens the connection to Home Assistant directly.
+- Equipment racks can be filled: a front view in Properties adds servers, switches, routers, patch panels, UPS units, PDUs, NAS and video recorders, moves them from unit to unit and removes them; it is the first thing in Properties for a rack. Duplicate sets a rack beside itself with its gear, and a rack laid over another takes none of its devices. Gear dragged onto a rack on the plan mounts in it, moves with the rack, and Problems reports two devices in the same unit.
+- Window air conditioners go into windows: on the sill, facing indoors and through the wall. They follow their window, turn around with a button or Shift+Space, and 3D cuts the wall and window round them. One that is in a window but not on its sill says so, with a button to sit it there (or all of them).
+- Louvre angles, up or down and left or right, for window and portable air conditioners, heaters and supply vents, set with sliders and used by the 3D and the flow simulation.
+- In the flow simulation, servers and network gear draw air in at one side and blow it out warm at the other, from their watts and airflow. Without a stated airflow it is worked out from an assumed 12 K rise. A server that states no watts is taken to draw 200 W (assumed); other gear without watts gives no heat.
+- In the flow simulation, a window unit blows from its top outlet and draws in below it, and its heat goes outdoors through the wall; out of any wall, or a portable unit set to exhaust into the room, its heat stays in the room. The equipment is drawn as it is, with arrows at intakes and exhausts.
+- On the plan a filled rack says how many units and devices it holds, each device drawn as its outline only, and its front view in Properties has a watts field for each device.
+- Rack styles (open frame, enclosed cabinet, wall cabinet), a tower server, and a portable air conditioner with or without its hose.
+- In the flow simulation, things of the same name are numbered (Window air conditioner 1, 2, 3) so they can be told apart.
+- Extensions written as data can name values worked out from their parameters (`let`), used by all their shapes and solids.
+- Pedestal, desk, tower and box fans to place anywhere, as many as there are, with their speed, airflow, size, height, tilt and oscillation. In the flow simulation each blows the way it faces and is switched on and off and set on its own; an oscillating one is solved as the average over its sweep, with its head and particles turning to show it.
+- In the flow simulation, a press on a door in the picture opens or shuts it, and a Home Assistant button opens the connection, with the steps for an access token.
+
+### Improved
+- New plan symbols, elevations and 3D for racks, network and HVAC equipment, and new shapes for cameras, sensors, smart home, access, power and cabling devices. The built-in mini-split and heat pump have more detail.
+- The flow simulation draws walls at their thickness on a floor without gaps, with windows and with doors swung open or shut. The view stays above the floor unless Look from underneath is ticked.
+
+### Fixed
+- In the flow simulation, equipment standing against a thin wall no longer draws in, blows or gives off heat in the room behind it.
+- In the flow simulation, particles, their tails and the temperature sheet could show inside walls and, seen from below, between rooms. They are kept to the rooms and the open doorways, and from under a solid floor no names or markers are drawn over it.
+- Wall-mounted HomeOS devices stood too low in 3D. Drawings made before look different there.
+- Dragging a selected HomeOS device by its middle moves it instead of resizing it. HomeOS devices therefore no longer have resize handles on the plan: set their width and depth in Properties, or use Scale.
+- Sloped parts of objects hung from the ceiling are raised to the ceiling in 3D.
+- A window air conditioner drawn against a wall by an earlier version now reaches through it. Select one that is in a window and press Sit on the sill in Properties.
+- Servers are now 88.9 mm tall (2 U), and equipment in a rack is drawn 482 mm wide. A rack is as tall as its units, about 1.2 m for 24.
+
 ## 3.1.0 — 2026-12-29
 
 ### New

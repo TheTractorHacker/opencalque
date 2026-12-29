@@ -396,7 +396,7 @@ const grown = (box: Bounds, by: number): Bounds => ({ minX: box.minX - by, minY:
  * anywhere, or, for what is drawn from what stands near it (`BY_PLACE`), where it stands (where
  * its item was drawn, `drawn`, and where its own numbers put it).
  */
-function keepsItem(before: Document, after: Document, node: Node, changes: Changes, root: string | null, drawn: Bounds | null, footprint: (node: Node) => Bounds | null): boolean {
+function keepsItem(before: Document, after: Document, node: Node, changes: Changes, root: string | null, drawn: Bounds | null, footprint: (node: Node) => Bounds | null, registry: Registry): boolean {
   if (before.nodes[node.id] !== node) return false
   const seen = new Set<string>()
   const same = (id: string): boolean => {
@@ -404,6 +404,8 @@ function keepsItem(before: Document, after: Document, node: Node, changes: Chang
     seen.add(id)
     const now = after.nodes[id]
     if (!now || before.nodes[id] !== now || ANYTHING.has(now.type)) return false
+    // A rack says how full it is: drawn from the devices too.
+    if (now.type === 'parametric' && changes.types.has('parametric') && registry.parametric.get(now.kind)?.rack) return false
     const from = DRAWN_FROM[now.type]
     if (from && (BY_PLACE.has(now.type) ? nearChange(changes, from, root, () => reachOf(before, now, drawn, footprint)) : from.some((type) => changes.types.has(type)))) return false
     if (now.type === 'instance' && !same(now.component)) return false
@@ -434,7 +436,7 @@ function reachOf(before: Document, node: Node, drawn: Bounds | null, footprint: 
 const sameSettings = (before: Document, after: Document) => [...Object.keys(after), ...Object.keys(before)].every((key) => key === 'nodes' || (before as Record<string, unknown>)[key] === (after as Record<string, unknown>)[key])
 
 function sceneOf(doc: Document, containerId: string, registry: Registry, previous: { doc: Document; scene: SceneItem[] } | undefined, settling: boolean, live: boolean): SceneItem[] {
-  const ctx = { doc, registry, depth: 0, live }
+  const ctx = { doc, registry, depth: 0, live, plan: true }
   // Kept only on the same page or group as it was: locked or hidden since, what it holds is not; how the editor shows it changes nothing (`onlyHowSeen`).
   const was = previous?.doc.nodes[containerId]
   const before = previous && (was === doc.nodes[containerId] || onlyHowSeen(was, doc.nodes[containerId])) && sameSettings(previous.doc, doc) ? new Map(previous.scene.map((item) => [item.id, item])) : undefined
@@ -453,7 +455,7 @@ function sceneOf(doc: Document, containerId: string, registry: Registry, previou
     .map((node) => {
       const kept = before?.get(node.id)
       // A stale item is kept only while the gesture lasts.
-      if (kept && (settling || !kept.stale) && keepsItem(previous!.doc, doc, node, changes, root, kept.bounds, footprint)) {
+      if (kept && (settling || !kept.stale) && keepsItem(previous!.doc, doc, node, changes, root, kept.bounds, footprint, registry)) {
         count('scene: kept as it was')
         return kept
       }

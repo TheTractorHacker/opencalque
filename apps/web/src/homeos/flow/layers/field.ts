@@ -1,5 +1,6 @@
 import type { FlowField, FlowSetup } from '@opencalque/homeos/flow-types'
 import * as THREE from 'three'
+import { airPlan, walledIn, type AirPlan } from '../airPlan'
 import { inPolygon } from '../setup'
 
 /*
@@ -34,6 +35,9 @@ export class FieldTextures {
   /** 255 over the plan cells that are shown: all, or those of the isolated room. */
   mask = new Uint8Array(1)
   private room = ''
+  /** The walls as drawn, held to beside the cells (`airPlan.ts`). */
+  plan: AirPlan | null = null
+  private planned = ''
   readonly uniforms = {
     uVel: { value: volume(new Uint16Array(4), 1, 1, 1) },
     uScalar: { value: volume(new Uint16Array(4), 1, 1, 1) },
@@ -44,7 +48,28 @@ export class FieldTextures {
     uSize: { value: new THREE.Vector3(1, 1, 1) },
     uCell: { value: 1 },
     uHasTurb: { value: 0 },
+    uPlan: { value: planTexture(new Float32Array([-1e6, 1e6]), 1, 1) },
+    uPlanSize: { value: new THREE.Vector2(1, 1) },
+    uPlanPitch: { value: 1e6 },
   }
+
+  /** Holds what is drawn of the air to the walls of a setup; with none, to the solver's cells alone. */
+  walls(setup: FlowSetup | null): void {
+    const field = this.field
+    if (!field) return
+    const key = setup ? JSON.stringify([setup.rooms ?? [setup.outline, setup.holes], setup.doorways, setup.heightMm, field.nx, field.ny, field.cellMm, field.originMm]) : ''
+    if (key === this.planned) return
+    this.planned = key
+    this.plan = setup ? airPlan(setup, field) : null
+    const u = this.uniforms
+    u.uPlan.value.dispose()
+    u.uPlan.value = this.plan ? planTexture(this.plan.data, this.plan.nx, this.plan.ny) : planTexture(new Float32Array([-1e6, 1e6]), 1, 1)
+    u.uPlanSize.value.set(this.plan?.nx ?? 1, this.plan?.ny ?? 1)
+    u.uPlanPitch.value = this.plan?.pitch ?? 1e6
+  }
+
+  /** Whether a point (metres from the field's corner) is in a wall as drawn. */
+  readonly walled = (x: number, y: number, z: number): boolean => !!this.plan && walledIn(this.plan, x, y, z)
 
   set(field: FlowField): void {
     const { nx, ny, nz } = field
@@ -124,7 +149,7 @@ export class FieldTextures {
   }
 
   dispose(): void {
-    for (const u of [this.uniforms.uVel, this.uniforms.uScalar, this.uniforms.uTurb, this.uniforms.uMask, this.uniforms.uCells]) u.value.dispose()
+    for (const u of [this.uniforms.uVel, this.uniforms.uScalar, this.uniforms.uTurb, this.uniforms.uMask, this.uniforms.uCells, this.uniforms.uPlan]) u.value.dispose()
     this.field = null
   }
 }
@@ -133,6 +158,12 @@ function maskTexture(data: Uint8Array<ArrayBufferLike>, nx: number, ny: number):
   const made = new THREE.DataTexture(data as Uint8Array<ArrayBuffer>, nx, ny, THREE.RedFormat, THREE.UnsignedByteType)
   made.unpackAlignment = 1
   made.minFilter = made.magFilter = THREE.LinearFilter
+  made.needsUpdate = true
+  return made
+}
+
+function planTexture(data: Float32Array<ArrayBufferLike>, nx: number, ny: number): THREE.DataTexture {
+  const made = new THREE.DataTexture(data as Float32Array<ArrayBuffer>, nx, ny, THREE.RGFormat, THREE.FloatType)
   made.needsUpdate = true
   return made
 }
@@ -150,11 +181,50 @@ export const SAMPLE = /* glsl */ `
   uniform sampler2D uMask;
   uniform vec3 uSize;
   uniform float uCell;
+  uniform sampler2D uPlan;
+  uniform vec2 uPlanSize;
+  uniform float uPlanPitch;
   vec3 uvw(vec3 p) { return p / (uCell * uSize); }
-  bool solidAt(vec3 p) {
+  bool cellSolid(vec3 p) {
     ivec3 c = ivec3(floor(p / uCell));
     if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, ivec3(uSize)))) return true;
     return texelFetch(uVel, c, 0).a < 0.5;
+  }
+  // In a wall, the floor or the ceiling as they are drawn: the cells are coarser than a wall (\`airPlan.ts\`).
+  bool walled(vec3 p) {
+    ivec2 c = ivec2(floor(p.xy / uPlanPitch));
+    if (any(lessThan(c, ivec2(0))) || any(greaterThanEqual(c, ivec2(uPlanSize)))) return true;
+    vec2 air = texelFetch(uPlan, c, 0).rg;
+    return p.z < air.x || p.z > air.y;
+  }
+  bool solidAt(vec3 p) { return cellSolid(p) || walled(p); }
+  // Every cell the step goes through, face to face, so that none passes between two solid cells that
+  // touch at an edge (a slanting wall, a junction). A step is half a cell at most: a face an axis.
+  // The walls as drawn are thinner than a cell: looked at half way and at its end.
+  bool open(vec3 p, vec3 d) {
+    vec3 a = floor(p / uCell), b = floor((p + d) / uCell);
+    bvec3 crossing = notEqual(a, b);
+    vec3 t = mix(vec3(2.0), (max(a, b) * uCell - p) / mix(vec3(1.0), d, crossing), crossing);
+    vec3 c = a;
+    for (int n = 0; n < 3; n++) {
+      int axis = t.x <= t.y && t.x <= t.z ? 0 : t.y <= t.z ? 1 : 2;
+      if (t[axis] > 1.5) break;
+      c[axis] = b[axis];
+      if (cellSolid((c + 0.5) * uCell)) return false;
+      t[axis] = 2.0;
+    }
+    return !walled(p + d * 0.5) && !solidAt(p + d);
+  }
+  // Whether a piece of a trail lies in air all along, taken half a cell at a time (\`clearChord\`).
+  bool clearChord(vec3 from, vec3 to) {
+    vec3 d = to - from;
+    int pieces = int(clamp(ceil(max(abs(d.x), max(abs(d.y), abs(d.z))) / (uCell * 0.5)), 1.0, 16.0));
+    d /= float(pieces);
+    for (int n = 0; n < 16; n++) {
+      if (n >= pieces) break;
+      if (!open(from + d * float(n), d)) return false;
+    }
+    return true;
   }
   vec3 velAt(vec3 p) {
     vec4 s = textureLod(uVel, uvw(p), 0.0);

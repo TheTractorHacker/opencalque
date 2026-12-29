@@ -93,6 +93,14 @@ export function drawingGuide(registry: Registry, { pictures = true, schema = tru
     againstWall: k.mount?.on === 'floor' ? { back: k.mount.back || undefined, out: k.mount.out === 'up' ? 'up' : undefined } : undefined,
     ports: portsOfKind(k),
   }))
+  const named = (which: (k: (typeof all)[number]) => boolean) => all.filter(which).map((k) => k.kind).join(', ')
+  const all = [...registry.parametric.values()]
+  const [racks, racked, through] = [named((k) => !!k.rack), named((k) => !!k.racked), named((k) => !!k.through)]
+  // Said only where a kind does it.
+  const equipment = [
+    racks && racked ? `Equipment racks (${racks}) hold ${racked}: add one at its rack's x and y and it is mounted at the lowest free units ("props.rackU", 1 the lowest, 0 not mounted; "rackUnits" its height in units), its "z" worked out. Set "rackU" to move it, to units nothing else takes; the rack moved takes it along.` : '',
+    through ? `A unit through a wall (${through}) is fixed on a wall face as above; put it on the face in front of a window and it goes to the sill, facing indoors, and follows that window.` : '',
+  ].filter(Boolean)
   return `# How a drawing is stored
 
 A drawing is a flat map of nodes, plus its layers, shared colours, materials and dimension styles. Each node has an "id", a "type", a "parent" and an "order". Pages and components are the roots: their parent is null. Every other node sits in a page, in a component, or in a group, which may itself be in a group, to any depth. "order" sets the stacking among siblings; it is a fractional-indexing key such as "a0" or "a1V". Leave it out when adding a node, which puts the node on top; never invent one such as "top" or "1". Nodes may also carry "name", "layer" (a layer id), "visible", "locked", "style" (stroke, strokeWidth, fill, dash, pattern), "modifiers" and "meta".
@@ -125,7 +133,7 @@ ${Object.keys(params.shared).length > 0 ? `\nSome parameters are the same on man
 Kinds with "cutsWalls" are doors and windows. One cuts an opening when it lies on a wall: put its insertion point (x, y) in the middle of the wall's thickness (on its line for a wall without "justify", half its thickness off it towards the wall otherwise) and set its rotation to the wall's direction, the angle from the wall's "a" to "b". The opening then runs along the wall from the insertion point for its width. It adapts to the wall's thickness by itself, and moves with the wall only by being on it.
 
 Kinds with "fixedOnWall" (sockets, switches, wall lights) are fixed on a face of a wall, and follow the wall when it changes only while they are exactly on it. Their own point (0, back) lies on the face, "back" being 0 when not given, their own X along it, and they stand out of the wall into the room towards their own +Y, or -Y when "out" is "up". For a wall whose direction from "a" to "b" is the angle θ, that is rotation θ on its right face (the face to the right as it runs from a to b, at +90° from its direction since Y grows downward) and θ + 180 on its left face, adding 180 to either when "out" is "up"; then place the insertion point so that (0, back) turned by that rotation lands on the face. "z" on such an object is its height above the floor in mm, to its centre; left out, it is the "height" given. Kinds with "againstWall" (kitchen units, a fridge, a washbasin) stand on the floor with their back against a face, placed by the same rule. Anything else, and a placement of a component, stands on the floor too unless given "z", the height of its underside above the floor in mm (a raised unit, a shelf, a mirror), which elevations draw it at.
-
+${equipment.length > 0 ? `\n${equipment.join(' ')}\n` : ''}
 A "group" holds several nodes so they are selected, moved and stacked as one. It has no coordinates of its own: to group nodes, add a group and set their "parent" to its id; to move a group, move the nodes inside it. Its "opacity" (0 to 1, 1 when left out) makes everything inside it see-through.
 
 A "component" is a reusable definition and an "instance" places it, with "x", "y", "rotation", "scale" and "flipX", and "scaleX" and "scaleY" to stretch it wider or taller than it is drawn. To repeat the same furniture or symbol several times, make one component and place instances of it; changing the component changes them all. An instance has no look of its own, and what a component holds has no layer: what the component draws without a colour takes the colour of the layer of each instance, so to show placed furniture grey (existing) or red (to demolish), put the instances on a layer of that colour. Giving an instance a "style", or a node inside a component a "layer", is refused.

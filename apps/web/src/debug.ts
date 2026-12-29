@@ -4,6 +4,7 @@ import * as actions from './actions'
 import { executeById } from './commands'
 import { installExtension } from './drop'
 import { registry } from './extensions'
+import { shownFlow } from './homeos/flow/state'
 import * as navigation from './navigation'
 import { usePrefs } from './prefs'
 import * as store from './store'
@@ -49,6 +50,8 @@ const handle = {
   navigation,
   store,
   registry,
+  /** The flow simulation's picture while its window is open (`homeos/flow/view.ts`): `check()` counts what strays out of the air, `orbit()` puts the eye anywhere. */
+  flow: () => shownFlow.view,
   windows: useWindows,
   prefs: usePrefs,
   /** The Assistant's stores: the conversation (`chat`), its cards and their conflicts (`review`, with `preview`, `approve`, `decline` by id), `stop` the request under way, the cursors at work (`work`; `cursor` starts one, as `workAs`), needs and notes (`board`). */

@@ -107,3 +107,19 @@ describe('the flow part of an HVAC scenario', () => {
     expect(() => createScenario('x', { flow: {} as never })).toThrow('flow.preset')
   })
 })
+
+describe('the building in a flow', () => {
+  it('takes air leakage, a raised floor and an exposed ceiling from the HVAC scenario, only with an outdoor temperature', () => {
+    const said = createScenario('s', { outdoor: { tempC: 35 }, infiltrationAch: 0.7, envelope: { preset: 'below', floorExposed: true } })
+    const flow = flowScenarioOf(said)
+    expect(flow).toMatchObject({ outdoorC: 35, leakAch: 0.7, wallU: 0.8, floorU: 0.8, roofU: 0.55 })
+    const out = applyFlowScenario({ ...model(), setup: { ...model().setup, underSky: true } }, flow)
+    expect(out.setup.leak).toEqual({ ach: 0.7, outsideC: 35 })
+    expect(out.setup.floorBeyond).toEqual({ uWm2K: 0.8, outsideC: 35 })
+    expect(out.setup.ceilingBeyond).toEqual({ uWm2K: 0.55, outsideC: 35 })
+    expect(validateFlowSetup(out.setup)).toEqual([])
+    const without = applyFlowScenario(model(), { ...flow, outdoorC: undefined })
+    expect(without.setup.leak).toBeUndefined()
+    expect(without.notes.join()).toContain('need an outdoor temperature')
+  })
+})

@@ -33,13 +33,16 @@ const NOT_AGAINST_WALLS: Record<string, string[]> = {
   // The HomeOS devices with no wall of their own.
   'on the ceiling (HomeOS)': ['tech.ap', 'tech.camera.dome', 'tech.camera.ptz', 'tech.bulb', 'tech.presence', 'tech.co', 'tech.supplyvent', 'tech.returnvent', 'tech.ceilingfan'],
   // Put in a rack, on a shelf or a desk, or standing where there is room: placed where it is, not against a face.
-  'equipment in a rack, on a shelf or on the floor': ['tech.patchpanel', 'tech.router', 'tech.switch', 'tech.server', 'tech.rack', 'tech.nas', 'tech.poe', 'tech.nvr', 'tech.voice', 'tech.hub', 'tech.leak', 'tech.ups', 'tech.pdu', 'tech.battery', 'tech.portableac', 'tech.airhandler', 'tech.heater', 'tech.dehumidifier'],
+  'equipment in a rack, on a shelf or on the floor': ['tech.patchpanel', 'tech.router', 'tech.switch', 'tech.server', 'tech.rack', 'tech.nas', 'tech.poe', 'tech.nvr', 'tech.voice', 'tech.hub', 'tech.leak', 'tech.ups', 'tech.pdu', 'tech.battery', 'tech.portableac', 'tech.airhandler', 'tech.heater', 'tech.dehumidifier', 'tech.fan.pedestal', 'tech.fan.desk', 'tech.fan.tower', 'tech.fan.box'],
   // A raceway runs where it runs.
   'a route': ['tech.conduit'],
 }
 
 /** What is fixed on a face and goes into the wall rather than out of it: drawn inside the wall, its back on the face. */
 const INTO_THE_WALL = ['arch.wallslot']
+
+/** What goes through its wall (`through`): it stands out in front of the face and reaches back through it. */
+const THROUGH_THE_WALL = ['tech.windowac']
 
 const registry = standardRegistry()
 const free = new Set(Object.values(NOT_AGAINST_WALLS).flat())
@@ -73,6 +76,11 @@ describe('every object that ships', () => {
         expect(drawn.maxY, `${kind} at ${rotation}°: the side on the face`).toBeCloseTo(FACE, 0)
         expect(drawn.minY).toBeLessThan(FACE)
         expect(drawn.minY).toBeGreaterThanOrEqual(-FACE)
+        continue
+      }
+      if (THROUGH_THE_WALL.includes(kind)) {
+        expect(drawn.minY, `${kind} at ${rotation}°: reaching back through the wall`).toBeLessThan(FACE)
+        expect(drawn.maxY).toBeGreaterThan(FACE)
         continue
       }
       expect(drawn.minY, `${kind} at ${rotation}°: the side nearest the wall`).toBeCloseTo(FACE, 0)

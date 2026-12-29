@@ -116,7 +116,13 @@ export function duplicateSelection(): void {
   // A paper is duplicated with what is on it, beside the original rather than over it.
   const all = withPaperContents(selection)
   const papers = selection.map((id) => doc.nodes[id]).filter((node) => node?.type === 'paper')
-  const d = papers.length > 0 ? { x: Math.max(...papers.map((p) => (p.type === 'paper' ? p.width : 0))) * 1.1, y: 0 } : { x: 200, y: 200 }
+  // So is a rack: one laid over another could not be told from it, nor its gear filled apart.
+  const rack = selection.some((id) => {
+    const node = doc.nodes[id]
+    return node?.type === 'parametric' && !!registry.parametric.get(node.kind)?.rack
+  })
+  const box = rack ? sceneBounds(buildScene(doc, get().scope, registry).filter((item) => selection.includes(item.id))) : null
+  const d = papers.length > 0 ? { x: Math.max(...papers.map((p) => (p.type === 'paper' ? p.width : 0))) * 1.1, y: 0 } : box ? { x: Math.round(box.maxX - box.minX + 100), y: 0 } : { x: 200, y: 200 }
   const { ops, copies } = clonesOps(doc, all, d)
   if (apply(ops)) select(selection.flatMap((id) => (copies.has(id) ? [copies.get(id)!] : [])))
 }

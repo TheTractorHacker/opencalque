@@ -194,6 +194,7 @@ export function scenarioFromStates(devices: readonly FlowDevice[], entities: rea
         set(device.id, 'fanPct', a.percentage, 'measured')
         read('fanPct', a.percentage)
       }
+      if (a.oscillating !== undefined && on) set(device.id, 'oscillate', a.oscillating, 'measured')
       // Forward is what Home Assistant calls a ceiling fan's summer, downward turn.
       const direction = a.direction?.toLowerCase()
       if (direction === 'forward' || direction === 'reverse') set(device.id, 'direction', direction === 'forward' ? 'down' : 'up', 'derived')

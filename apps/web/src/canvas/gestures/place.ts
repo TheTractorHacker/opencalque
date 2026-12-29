@@ -1,4 +1,4 @@
-import { canCutRun, isAsBuiltRun, alignables, applyOps, boundsOf, nextCaptionNumber, canSplit, canTrim, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, buildingWallsAt, ROOF_KIND, roofOverWalls, roofTurnAt, roomAt, roomFaces, roomViews, snapOpeningToWall, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
+import { canCutRun, isAsBuiltRun, alignables, applyOps, boundsOf, nextCaptionNumber, canSplit, canTrim, DEFAULT_SITE, floorMaterialOf, wallMaterialOf, hitTest, newId, nodePrimitives, rootOf, outerFaces, outerSide, placeAgainstWall, placeBeside, rackSlot, rackUnderPoint, buildingWallsAt, ROOF_KIND, roofOverWalls, roofTurnAt, roomAt, roomFaces, roomViews, snapOpeningToWall, openingSpan, windowOfUnit, windowPlaceAt, type Alignable, splitOps, splitPlace, trimOps, trimPlace, viewOfFace, wallFaceAt, wallSides, type Document, type Node, type NodeInput, type Op, type Vec2 } from '@opencalque/core'
 import { cableHover } from './cable'
 import { libraryOps, paintLook, pickMaterial, pickStyle } from '../../actions'
 import { floorAt, showEyedropped } from '../../materialDrag'
@@ -369,15 +369,24 @@ export const toolHover: Move<'idle'> = (c, g, e, _at, world, out) => {
       // Doors and windows jump onto the wall under the cursor and turn to follow it; what is fixed
       // on walls (a socket, a switch) goes on the face beside the cursor, standing out of the wall.
       const placed = s.placing.type === 'parametric' ? { kind: s.placing.kind, props: s.placing.props ?? {} } : null
+      // What goes in racks, over one, is put where the pointer has it, lined up with nothing: it takes its place there.
+      const overRack = placed && !e.altKey && registry.parametric.get(placed.kind)?.racked ? rackUnderPoint(s.base ?? s.doc, s.scope, world, registry) : null
+      if (overRack) {
+        common.x = world.x
+        common.y = world.y
+        out.marker = null
+      }
       const onWall =
-        placed && !e.altKey
+        placed && !e.altKey && !overRack
           ? (snapOpeningToWall(s.base ?? s.doc, s.scope, registry, placed, world, 10 / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)) ??
+            // A window unit over a window is seated in it, whatever the grid's step.
+            windowPlaceAt(s.base ?? s.doc, s.scope, registry, placed, world, MOUNT_REACH / s.view.zoom) ??
             placeAgainstWall(s.base ?? s.doc, s.scope, registry, { ...placed, rotation: s.placingRotation }, world, aroundPlaced(c), MOUNT_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom, gridStep(s.view.zoom, s.doc.settings?.grid)))
           : null
       if (onWall) out.marker = null
       // Away from walls, it is set beside what is next to it and in line with it, as when it is moved.
       const at = { x: common.x, y: common.y }
-      const beside = placed && !onWall && !e.altKey ? placeBeside(registry, { ...placed, rotation: s.placingRotation }, at, aroundPlaced(c), ALIGN_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom) : null
+      const beside = placed && !onWall && !overRack && !e.altKey ? placeBeside(registry, { ...placed, rotation: s.placingRotation }, at, aroundPlaced(c), ALIGN_REACH / s.view.zoom, TOUCH_REACH / s.view.zoom) : null
       if (beside && (beside.x !== at.x || beside.y !== at.y)) {
         common.x = beside.x
         common.y = beside.y
@@ -403,6 +412,19 @@ export const toolHover: Move<'idle'> = (c, g, e, _at, world, out) => {
       // A view comes with its automatic dimensions, what it holds: one may remove them. They read in the unit the user works in, as new dimensions do.
       const held: Op[] = s.placing.type === 'elevation' ? [{ op: 'add_node', node: { type: 'autodimensions', id: `${c.placed}_dimensions`, parent: c.placed, unit: unit(), ...layerHere(s) } as NodeInput }] : []
       out.previewed = preview([...(library?.ops ?? []), { op: 'add_node', node }, ...held])
+      // A unit that goes through walls, in front of a window: its window is lit, and it is said.
+      const through = placed && registry.parametric.get(placed.kind)?.through ? get().doc.nodes[c.placed] : undefined
+      if (through?.type === 'parametric') {
+        const found = windowOfUnit(get().doc, through, registry)
+        const span = found && openingSpan(found.window, registry)
+        if (span) out.face = [span]
+        out.status = span ? t('On the sill of the window') : t('Over a window it goes on the sill')
+      }
+      const shown = overRack ? get().doc.nodes[c.placed] : undefined
+      if (shown?.type === 'parametric') {
+        const slot = rackSlot(shown, registry)!
+        out.status = slot.u >= 1 ? t('Goes in the rack at U{u}', { u: slot.u }) : t('The rack is full: nothing this size fits')
+      }
     }
   } else if (s.tool === 'cable') {
     cableHover(c, g, e, _at, world, out)

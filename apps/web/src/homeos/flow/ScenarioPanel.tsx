@@ -1,14 +1,17 @@
+import { LOUVRE_MOST } from '@opencalque/homeos/airflow'
+import { FAN_KINDS, FAN_SPEED_PCT } from '@opencalque/homeos/fans'
 import type { FlowDevice } from '@opencalque/homeos/flow-types'
 import { FLOW_PRESETS, flowScenarioOf } from '@opencalque/homeos/flow-scenario'
-import { createScenario } from '@opencalque/homeos/scenario'
+import { createScenario, updateScenario } from '@opencalque/homeos/scenario'
 import { entityIds } from '@opencalque/homeos/telemetry'
 import { useEffect, useState } from 'react'
 import { t } from '../../i18n'
 import { platform } from '../../platform'
 import { toast } from '../../windows'
+import { BuildingFields } from '../BuildingFields'
 import { when } from '../Chart'
 import { Choice, NumberInput } from '../parts'
-import { addScenario, loadDatasets, useHomeos } from '../state'
+import { addScenario, loadDatasets, newScenario, replaceScenario, useHomeos } from '../state'
 import { localZone } from '../HistoryTab'
 import { Check, Fold } from './controls'
 import { Badge, TemperatureInput, useUnits } from './format'
@@ -32,6 +35,58 @@ function Field(props: { device: FlowDevice; name: 'capacityBtuh' | 'airflowCfm' 
   )
 }
 
+/**
+ * A pedestal, desk, tower or box fan: its speed and, of one whose head turns, whether it does. An
+ * airflow said of it was said of the speed it was on, and goes when another is chosen.
+ */
+function RoomFan({ device }: { device: FlowDevice }) {
+  const names = { Low: t('Low'), Medium: t('Medium'), High: t('High') }
+  const speeds = (Object.keys(FAN_SPEED_PCT) as (keyof typeof FAN_SPEED_PCT)[]).map((name) => ({ value: String(FAN_SPEED_PCT[name]), label: names[name] }))
+  const pct = device.fanPct ?? FAN_SPEED_PCT.Medium
+  // Home Assistant says a speed in per cent, which may be none of the three.
+  const options = speeds.some((o) => o.value === String(pct)) ? speeds : [...speeds, { value: String(pct), label: `${pct}%` }]
+  const set = (value: string) =>
+    changeOwn((own) => {
+      const { airflowCfm: _, ...rest } = own.devices?.[device.id] ?? {}
+      return { ...own, devices: { ...own.devices, [device.id]: { ...rest, fanPct: Number(value) } } }
+    })
+  return (
+    <>
+      <div className="flow-field">
+        <Choice label={t('Speed')} value={String(pct)} onChange={set} options={options} />
+        <Badge basis={device.basis.fanPct ?? 'assumed'} />
+      </div>
+      {device.oscillate !== undefined && (
+        <>
+          <Check label={t('Oscillate')} checked={device.oscillate} onChange={(oscillate) => change(device.id, { oscillate })} />
+          {device.oscillate && (
+            <div className="flow-nested">
+              <div className="flow-field">
+                <NumberInput label={t('Oscillation angle (degrees)')} value={device.sweepDeg} onChange={(v) => v !== undefined && change(device.id, { sweepDeg: Math.max(0, Math.min(150, v)) })} />
+                <Badge basis={device.basis.sweepDeg ?? 'assumed'} />
+              </div>
+              <p className="hint">{t('The air shown is the average over its sweep; the head and particles turn only to show it.')}</p>
+            </div>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
+/** Where louvres point, as a person says it: up and to the right (seen from in front) above zero. */
+export function LouvreFields({ tiltDeg, panDeg, onChange }: { tiltDeg: number; panDeg: number; onChange: (angles: { tiltDeg?: number; panDeg?: number }) => void }) {
+  const held = (v: number) => Math.max(-LOUVRE_MOST, Math.min(LOUVRE_MOST, v)) || 0
+  return (
+    <>
+      <NumberInput label={t('Louvres up or down (degrees, down below zero)')} value={-tiltDeg || 0} onChange={(v) => v !== undefined && onChange({ tiltDeg: -held(v) || 0 })} />
+      <NumberInput label={t('Louvres left or right (degrees, right above zero)')} value={panDeg} onChange={(v) => v !== undefined && onChange({ panDeg: held(v) })} />
+    </>
+  )
+}
+
+export const changeDevice = change
+
 function Device({ device, unfed }: { device: FlowDevice; unfed: boolean }) {
   // A central unit moves nothing but through supply vents: with none here there is nothing to set.
   if (unfed)
@@ -42,6 +97,7 @@ function Device({ device, unfed }: { device: FlowDevice; unfed: boolean }) {
     )
   const air = device.role === 'ac' || device.role === 'supply' || device.role === 'central'
   const fan = device.role === 'fan'
+  const roomFan = fan && !!FAN_KINDS[device.kind]
   return (
     <details className="flow-item flow-device">
       <summary>
@@ -62,7 +118,8 @@ function Device({ device, unfed }: { device: FlowDevice; unfed: boolean }) {
           ]}
         />
       )}
-      {fan && device.kind !== 'hand.fan.level' && (
+      {roomFan && <RoomFan device={device} />}
+      {fan && !roomFan && device.kind !== 'hand.fan.level' && (
         <Choice
           label={t('Blows')}
           value={device.direction ?? 'down'}
@@ -75,7 +132,16 @@ function Device({ device, unfed }: { device: FlowDevice; unfed: boolean }) {
       )}
       {(air || device.role === 'heater') && <Field device={device} name="capacityBtuh" label={t('Capacity (BTU/h)')} />}
       {(air || fan || device.airflowCfm !== undefined) && <Field device={device} name="airflowCfm" label={t('Airflow (CFM)')} />}
-      {(air || fan) && <Field device={device} name="fanPct" label={t('Fan speed (%)')} />}
+      {(air || (fan && !roomFan)) && <Field device={device} name="fanPct" label={t('Fan speed (%)')} />}
+      {device.tiltDeg !== undefined && (
+        <div className="flow-field">
+          {/* One over the other: their labels are too long to stand side by side. */}
+          <div className="flow-stack">
+            <LouvreFields tiltDeg={device.tiltDeg} panDeg={device.panDeg ?? 0} onChange={(angles) => change(device.id, angles)} />
+          </div>
+          <Badge basis={device.basis.tiltDeg ?? 'assumed'} />
+        </div>
+      )}
       {device.role !== 'supply' && <Field device={device} name="watts" label={t('Electrical draw (W)')} />}
       {(device.role === 'ac' || device.role === 'central') && (device.watts === undefined || device.cop !== undefined) && <Field device={device} name="cop" label={t('Efficiency (COP)')} />}
     </details>
@@ -85,14 +151,16 @@ function Device({ device, unfed }: { device: FlowDevice; unfed: boolean }) {
 export function ScenarioPanel({ applied, onRefresh, reading }: { applied: Applied; onRefresh: () => void; reading: string | null }) {
   const units = useUnits()
   const { choice, own, readAt, outdoorEntity, entities, planId, setup: base } = useFlow()
-  const { datasets, datasetId, scenarios } = useHomeos()
+  const { datasets, datasetId, scenarios, current } = useHomeos()
+  const hvac = scenarios[current]
   const [loaded, setLoaded] = useState('')
   useEffect(() => void loadDatasets(), [])
   const dataset = datasets.find((d) => d.id === datasetId)
   const link = platform.homeAssistant
   const { model, flow, live } = applied
   const devices = model.devices.filter((d) => d.role !== 'return')
-  const fans = devices.some((d) => d.role === 'fan')
+  // Ceiling fans (and those added by hand) turn with the season; a room fan does not.
+  const fans = devices.some((d) => d.role === 'fan' && !FAN_KINDS[d.kind])
   const doors = model.setup.doorways ?? []
   const names: Record<(typeof FLOW_PRESETS)[number], string> = { live: t('Home Assistant now'), heating: t('Heating'), cooling: t('Cooling'), passive: t('Passive circulation'), custom: t('As drawn') }
   const outdoorIds = choice === 'live' ? (entities ?? []).filter((e) => e.id.startsWith('weather.') || e.id.startsWith('sensor.')).map((e) => e.id) : dataset ? entityIds(dataset.dataset) : []
@@ -100,8 +168,22 @@ export function ScenarioPanel({ applied, onRefresh, reading }: { applied: Applie
 
   const keep = () => {
     const name = t('Airflow {n}', { n: scenarios.length + 1 })
-    addScenario(createScenario(name, { ...(planId ? { planId } : {}), flow: { ...flow, preset: flow.preset } }))
+    // It is the same building as before: what was said of it is kept with it.
+    const { envelope, infiltrationAch, indoor, outdoor, loads } = hvac ?? {}
+    addScenario(createScenario(name, { envelope, infiltrationAch, indoor, outdoor, loads, ...(planId ? { planId } : {}), flow: { ...flow, preset: flow.preset } }))
     toast(t('“{name}” was added to the HVAC scenarios. Save it to a file from the HomeOS window.', { name }))
+  }
+  // The same record the estimate reads, so that the two never differ.
+  const changeBuilding = (path: string, value: unknown) => {
+    if (!hvac) addScenario(newScenario())
+    const { scenarios, current } = useHomeos.getState()
+    const [group, key] = path.split('.')
+    try {
+      replaceScenario(updateScenario(scenarios[current], { [group]: key ? { [key]: value } : (value ?? null) }))
+    } catch (error) {
+      toast((error as Error).message)
+    }
+    useFlow.setState({ frames: [], frame: 0, error: null })
   }
   const load = (index: string) => {
     setLoaded(index)
@@ -173,8 +255,11 @@ export function ScenarioPanel({ applied, onRefresh, reading }: { applied: Applie
       </div>
       <div className="flow-field">
         <TemperatureInput label={t('Outdoor temperature')} value={flow.outdoorC} placeholder={t('automatic')} onChange={(outdoorC) => changeOwn(({ outdoorC: _, ...rest }) => (outdoorC === undefined ? rest : { ...rest, outdoorC }))} />
-        {flow.outdoorC !== undefined && <Badge basis={own.outdoorC !== undefined ? 'entered' : 'measured'} />}
+        {flow.outdoorC !== undefined && <Badge basis={own.outdoorC !== undefined || live?.scenario.outdoorC === undefined ? 'entered' : 'measured'} />}
       </div>
+      <h4>{t('The building')}</h4>
+      <BuildingFields scenario={hvac} change={changeBuilding} />
+      <p className="hint">{flow.outdoorC === undefined ? t('Give an outdoor temperature: without one, insulation and air leakage have no effect.') : t('Leaking air is worked out as heat gained or lost in every room, not as draughts you can see.')}</p>
       {fans && (
         <Choice
           label={t('Ceiling fans')}
@@ -190,6 +275,7 @@ export function ScenarioPanel({ applied, onRefresh, reading }: { applied: Applie
       {doors.length > 0 && (
         <>
           <h4>{t('Open doors')}</h4>
+          <p className="hint">{t('Or press a door in the picture. Green doors are open, amber ones shut.')}</p>
           {doors.map((door) => (
             <Check key={door.id} label={door.name} checked={door.open} onChange={(open) => changeOwn((o) => ({ ...o, doors: { ...o.doors, [door.id]: open ? 'open' : 'closed' } }))} />
           ))}

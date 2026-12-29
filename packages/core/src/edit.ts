@@ -12,6 +12,9 @@ import { moveOps } from './kinds'
 import { mosaicFollowOps } from './mosaic-layout'
 import { dot } from './walls/course'
 import { asBaseUnit, isFormerKind, withCurrentKind } from './former-kinds'
+import { newId } from './document'
+import { rackFollowOps } from './racks'
+import { throughFollowOps, windowFollowOps } from './walls/through'
 
 /**
  * `ops` applied to `doc`, with what follows from them: the doors and windows of the walls they
@@ -27,7 +30,16 @@ import { asBaseUnit, isFormerKind, withCurrentKind } from './former-kinds'
  * what it is now, so that what a script written before does means the same.
  */
 export function applyEdit(doc: Document, ops: Op[], registry: Registry): { doc: Document; ops: Op[] } {
-  return span('edit', () => editOf(doc, withCurrentKinds(doc, ops), registry))
+  return span('edit', () => editOf(doc, withIds(withCurrentKinds(doc, ops), registry), registry))
+}
+
+/** `ops`, an object to be kept in a rack or a window given its id where it has none, so that what follows can name it. */
+function withIds(ops: Op[], registry: Registry): Op[] {
+  return ops.map((op): Op => {
+    if (op.op !== 'add_node' || op.node.id !== undefined) return op
+    const kind = registry.parametric.get(String((op.node as { kind?: unknown }).kind))
+    return kind?.rack || kind?.racked || kind?.through ? { ...op, node: { ...op.node, id: newId('n') } } : op
+  })
 }
 
 /** `ops`, those that add an object of a former kind, or make one of it, adding or making the base unit that draws it. Themselves when none does. */
@@ -49,7 +61,12 @@ function editOf(doc: Document, given: Op[], registry: Registry): { doc: Document
   const next = laid.length > 0 ? applyOps(done, laid) : done
   const ops = laid.length > 0 ? [...given, ...laid] : given
   const changed = ops.flatMap((op) => (op.op === 'update_node' ? [op.id] : []))
-  const follow =
+  // What is added goes into its window or its rack too, as what is moved does.
+  const seated = [
+    ...span('edit: units in windows follow', () => throughFollowOps(doc, next, ops, registry)),
+    ...span('edit: racked devices follow', () => rackFollowOps(doc, next, ops, registry)),
+  ]
+  const walled =
     changed.length > 0
       ? [
           ...span('edit: doors and windows follow', () => openingFollowOps(doc, next, changed, registry)),
@@ -57,7 +74,12 @@ function editOf(doc: Document, given: Op[], registry: Registry): { doc: Document
           ...span('edit: views follow', () => elevationFollowOps(doc, next, changed)),
         ]
       : []
-  const followed = follow.length > 0 ? applyOps(next, follow) : next
+  const first = [...walled, ...seated]
+  const settled = first.length > 0 ? applyOps(next, first) : next
+  // Once windows are where their walls took them, the units in them go back into them.
+  const windowed = span('edit: units stay in windows', () => windowFollowOps(doc, settled, ops, registry))
+  const follow = windowed.length > 0 ? [...first, ...windowed] : first
+  const followed = windowed.length > 0 ? applyOps(settled, windowed) : settled
   // What views hold, kept over what it measures once their lines are where they go.
   const moved = [...changed, ...follow.flatMap((op) => (op.op === 'update_node' ? [op.id] : []))]
   const held = moved.length > 0 ? viewContentFollowOps(doc, followed, moved) : []

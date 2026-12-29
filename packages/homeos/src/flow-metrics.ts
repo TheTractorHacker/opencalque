@@ -3,7 +3,7 @@
  * of the preview's model, not a measurement. Pure.
  */
 import { pointInPolygon } from '@opencalque/core'
-import { sampleField, type FlowDiagnostics } from './airflow'
+import { isIdle, sampleField, type FlowDiagnostics } from './airflow'
 import { metricsOf, type Metrics, type Pair } from './calibration'
 import { FLOW_RHO_CP } from './flow-scenario'
 import type { FlowField, FlowMetrics, FlowOpening, FlowSetup, FlowThresholds, P3 } from './flow-types'
@@ -74,11 +74,12 @@ function ofScope(field: FlowField, setup: FlowSetup, th: FlowThresholds, room: R
 
   // Where an opening is asked about: a cell into the room from its face.
   const ahead = (o: FlowOpening): P3 => ({ x: o.centreMm.x + o.normal.x * cellMm * 0.75, y: o.centreMm.y + o.normal.y * cellMm * 0.75, z: o.centreMm.z + o.normal.z * cellMm * 0.75 })
-  const returns = setup.openings.filter((o) => o.kind === 'return').map((o) => sampleField(field, ahead(o))).filter((s) => s.inside)
+  const returns = setup.openings.filter((o) => o.kind === 'return' && !o.gear).map((o) => sampleField(field, ahead(o))).filter((s) => s.inside)
   const returnC = returns.length ? returns.reduce((s, r) => s + r.temperatureC, 0) / returns.length : null
   let supplyOutputW: number | null = null
   for (const o of setup.openings) {
-    if (o.kind !== 'supply' || !here(ahead(o))) continue
+    // Equipment puts out no unit's heat or cold: what it gives off counts as a heat source.
+    if (o.kind !== 'supply' || o.gear || !here(ahead(o))) continue
     // A unit held at the solver's supply temperature limit puts out less than it was asked for.
     const at = o.sensibleW === undefined ? o.temperatureC : diag?.supplyC?.[o.id]
     const held = o.sensibleW !== undefined && at !== undefined && (at <= 8.01 || at >= 54.99)
@@ -101,7 +102,10 @@ function ofScope(field: FlowField, setup: FlowSetup, th: FlowThresholds, room: R
     supplyOutputW,
     // The solver gives the surfaces' heat for the whole only.
     surfaceW: room ? null : (diag?.surfaceW ?? null),
-    heatSourcesW: setup.heat.filter((h) => here(h.centreMm)).reduce((s, h) => s + h.watts, 0),
+    leakW: room || !setup.leak ? null : (diag?.leakW ?? null),
+    heatSourcesW:
+      setup.heat.filter((h) => here(h.centreMm)).reduce((s, h) => s + h.watts, 0) +
+      setup.openings.filter((o) => o.kind === 'supply' && o.gear && !isIdle(setup, o) && here(ahead(o))).reduce((s, o) => s + (o.sensibleW ?? 0), 0),
   }
 }
 

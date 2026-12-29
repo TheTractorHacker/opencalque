@@ -10,10 +10,10 @@ import {
   floorArea,
   isRailing,
   leavesOf,
-  levelAbove,
   levelCeiling,
   openingSpan,
   pointInPolygon,
+  regionPerimeter,
   roomAt,
   roomRegions,
   rootOf,
@@ -35,6 +35,7 @@ import {
   type Scenario,
   type UValues,
 } from './scenario'
+import { ASSUMED_SERVER_W, drawnHeatW, underSky } from './shell'
 
 export const ESTIMATE_LABEL = 'simplified estimate, not CFD and not a code-compliant sizing calculation'
 
@@ -132,6 +133,19 @@ export interface RoomEstimate {
   cooling: Capacity
   equipmentIds: string[]
   warnings: string[]
+  /** Internal loads not given, without which the cooling load is too low. */
+  missingLoads: ('people' | 'equipment' | 'lighting')[]
+  /** Heat of what is drawn in the room, W, counted without being typed. */
+  drawnW: { servers: number | null; assumedServers: number; other: number | null }
+}
+
+/** Units that serve the same rooms, and what is placed against what those rooms need. */
+export interface ServiceArea {
+  unitIds: string[]
+  roomIds: string[]
+  /** Null when none of the units is for it. */
+  heating: Capacity | null
+  cooling: Capacity | null
 }
 
 export interface EstimateResult {
@@ -143,6 +157,7 @@ export interface EstimateResult {
   assumptions: string[]
   rooms: RoomEstimate[]
   equipment: Equipment[]
+  service: ServiceArea[]
   totals: {
     floorAreaM2: number | null
     volumeM3: number | null
@@ -242,12 +257,6 @@ interface Plan {
   /** Spaces open to the sky, which are outdoors. */
   outdoor: Set<Region>
   ceilingExposed: boolean
-}
-
-/** Whether no level above has an enclosed space: an empty or roof-only level is no cover. */
-function underSky(doc: Document, level: NodeOf<'level'>): boolean {
-  for (let above = levelAbove(doc, level); above; above = levelAbove(doc, above)) if (roomRegions(doc, above.id).length) return false
-  return true
 }
 
 function readPlan(doc: Document, registry: Registry, planId: string): Plan {
@@ -443,8 +452,8 @@ function geometryOf(doc: Document, registry: Registry, scenario: Scenario) {
         if (n.type === 'slab') return [[n.id, n.type, { ...n, order: undefined, name: undefined, layer: undefined, style: undefined }]]
         if (n.type !== 'parametric') return []
         const kind = registry.parametric.get(n.kind)
-        if (!EQUIPMENT[n.kind] && n.kind !== 'tech.server' && !kind?.opening) return []
         const props: Record<string, unknown> = kind ? registry.resolveProps(kind, n.props) : n.props
+        if (!EQUIPMENT[n.kind] && !kind?.opening && drawnHeatW(n.kind, props.watts) === null) return []
         const read = ['w', 'd', 'width', 'depth', 'length', 'height', 'type', 'capacityBtuh', 'airflowCfm', 'watts'].map((k) => props[k])
         return [[n.id, n.kind, n.name, n.x, n.y, n.rotation, n.flipX, read]]
       })
@@ -482,14 +491,13 @@ export function wizardInputs(doc: Document, registry: Registry, scenario: Scenar
       const all = drawn === undefined ? scenario.ceilingHeights?.default : undefined
       items.push(inputItem(scenario, `ceilingHeights.rooms.${room.id}`, `${label}: ceiling height`, 'mm', said ?? all, { drawing: drawn, default: DEFAULTS.ceilingHeightMm }))
       const loads = scenario.loads?.[room.id]
-      const servers = serversIn(doc, registry, planId, room)
-      // A sum that leaves a server out is not what the drawing says of the room.
-      const unstated = loads?.serverW === undefined && servers.unstated ? ` (${servers.unstated} drawn server(s) state no watts)` : ''
+      const heat = drawnIn(doc, registry, scenario, planId, room)
+      const assumed = loads?.serverW === undefined && heat.assumed ? ` (${heat.assumed} drawn server(s) state no watts: ${ASSUMED_SERVER_W} W each assumed)` : ''
       items.push(
         inputItem(scenario, `loads.${room.id}.people`, `${label}: people`, 'people', loads?.people),
         inputItem(scenario, `loads.${room.id}.lightingW`, `${label}: lighting`, 'W', loads?.lightingW),
         inputItem(scenario, `loads.${room.id}.equipmentW`, `${label}: equipment`, 'W', loads?.equipmentW),
-        inputItem(scenario, `loads.${room.id}.serverW`, `${label}: servers${unstated}`, 'W', loads?.serverW, { drawing: unstated ? undefined : servers.watts }),
+        inputItem(scenario, `loads.${room.id}.serverW`, `${label}: servers${assumed}`, 'W', loads?.serverW, assumed ? { default: heat.servers ?? undefined } : { drawing: heat.servers ?? undefined }),
       )
     }
     for (const o of plan.openings.filter((one) => !isHole(one)))
@@ -514,12 +522,29 @@ export function wizardInputs(doc: Document, registry: Registry, scenario: Scenar
 /** The inputs nothing is assumed for. */
 export const missingInputs = (doc: Document, registry: Registry, scenario: Scenario): InputItem[] => wizardInputs(doc, registry, scenario).filter((i) => i.status === 'missing')
 
-/** The servers drawn in a room: their stated watts, and how many state none. */
-function serversIn(doc: Document, registry: Registry, planId: string, room: NodeOf<'room'>): { count: number; watts: number | undefined; unstated: number } {
+/**
+ * The heat of what is drawn in a room, as the airflow preview gives it off (`drawnHeatW`): its
+ * servers, and everything else that states watts. Null where there is none.
+ */
+function drawnIn(doc: Document, registry: Registry, scenario: Scenario, planId: string, room: NodeOf<'room'>): { servers: number | null; assumed: number; other: number | null } {
   const region = roomAt(doc, planId, room)
-  const servers = leavesOf(doc, planId).filter((n): n is Parametric => n.type === 'parametric' && n.kind === 'tech.server' && !!region && roomAt(doc, planId, centreOf(n, registry)) === region)
-  const stated = servers.map((n) => positive(n.props.watts)).filter((w): w is number => w !== null)
-  return { count: servers.length, watts: stated.length ? stated.reduce((a, b) => a + b, 0) : undefined, unstated: servers.length - stated.length }
+  let servers: number | null = null
+  let other: number | null = null
+  let assumed = 0
+  for (const node of leavesOf(doc, planId)) {
+    if (node.type !== 'parametric' || !region) continue
+    const kind = registry.parametric.get(node.kind)
+    const props: Record<string, unknown> = kind ? registry.resolveProps(kind, node.props) : node.props
+    const stated = scenario.equipment?.[node.id]?.watts ?? positive(props.watts)
+    const watts = drawnHeatW(node.kind, stated)
+    if (watts === null || roomAt(doc, planId, centreOf(node, registry)) !== region) continue
+    if (node.kind !== 'tech.server') other = (other ?? 0) + watts
+    else {
+      servers = (servers ?? 0) + watts
+      if (stated === null) assumed++
+    }
+  }
+  return { servers, assumed, other }
 }
 
 const unestimated = (room: NodeOf<'room'>, planId: string, why: string): RoomEstimate => {
@@ -531,6 +556,7 @@ const unestimated = (room: NodeOf<'room'>, planId: string, why: string): RoomEst
     exteriorWallLengthM: null, interiorWallLengthM: null, exteriorWallAreaM2: null, windowAreaM2: null, exteriorDoorAreaM2: null,
     airChangesPerHour: null, airChangesComplete: false, supplyAirflowCfm: null, returnAirflowCfm: null,
     heatingLoss: none(), coolingGain: none(), heating: cap(), cooling: cap(), equipmentIds: [], warnings: [why],
+    missingLoads: [], drawnW: { servers: null, assumedServers: 0, other: null },
   }
 }
 
@@ -541,6 +567,30 @@ function totalLoad(loads: Load[]): Load {
   for (const l of loads) for (const [k, v] of Object.entries(l.components)) if (v !== null) components[k] = (components[k] ?? 0) + v
   const watts = known ? loads.reduce((sum, l) => sum + l.watts!, 0) : null
   return { watts, btuh: watts === null ? null : wattsToBtuh(watts), complete: known && loads.every((l) => l.complete), excluded, components }
+}
+
+/**
+ * A room unit serves the room it stands in (air carried through open doors is not counted); the
+ * central units together serve the rooms with a supply vent.
+ */
+function serviceAreas(rooms: RoomEstimate[], equipment: Equipment[]): ServiceArea[] {
+  const areas = new Map<string, { units: Equipment[]; rooms: RoomEstimate[] }>()
+  const vented = new Set(equipment.filter((e) => e.role === 'supply-vent').map((e) => e.roomId))
+  for (const unit of equipment) {
+    if (unit.role !== 'unit' && unit.role !== 'central') continue
+    const key = unit.role === 'central' ? 'central' : (unit.roomId ?? unit.id)
+    const area = areas.get(key) ?? { units: [], rooms: rooms.filter((r) => r.enclosed && (unit.role === 'central' ? vented.has(r.roomId) : r.roomId === unit.roomId)) }
+    area.units.push(unit)
+    areas.set(key, area)
+  }
+  return [...areas.values()].map(({ units, rooms: served }) => {
+    const judged = (mode: 'heating' | 'cooling', loads: Load[]): Capacity | null => {
+      if (!units.some((u) => u.mode === mode || u.mode === 'both')) return null
+      const result = capacity(mode, totalLoad(loads), units, null, 'building')
+      return served.length ? result : { ...result, note: 'serves no estimated room' }
+    }
+    return { unitIds: units.map((u) => u.id), roomIds: served.map((r) => r.roomId), heating: judged('heating', served.map((r) => r.heatingLoss)), cooling: judged('cooling', served.map((r) => r.coolingGain)) }
+  })
 }
 
 /** Every room of the plans estimated, the building's totals, and what was assumed to get them. */
@@ -615,16 +665,18 @@ export function estimate(doc: Document, registry: Registry, scenario: Scenario):
       const heatingLoss = load(known ? conduction(v.heatingC, v.outdoorC!) : {}, lossExcluded, known)
 
       const said = scenario.loads?.[room.id] ?? {}
-      const servers = serversIn(doc, registry, planId, room)
+      const heat = drawnIn(doc, registry, scenario, planId, room)
+      if (said.serverW === undefined && heat.assumed) own.push(`${heat.assumed} server(s) state no watts: ${ASSUMED_SERVER_W} W each is assumed, as in the airflow preview`)
+      const missingLoads = (['people', 'equipment', 'lighting'] as const).filter((k) => said[k === 'people' ? k : (`${k}W` as const)] === undefined)
       const gainExcluded = [...lossExcluded]
       const internal: Record<string, number | null> = {
         people: said.people === undefined ? null : said.people * v.perPerson,
         lighting: said.lightingW ?? null,
         equipment: said.equipmentW ?? null,
-        servers: said.serverW ?? servers.watts ?? null,
+        servers: said.serverW ?? heat.servers,
+        ...(heat.other === null ? {} : { drawn: heat.other }),
       }
       for (const key of ['people', 'lighting', 'equipment']) if (internal[key] === null) gainExcluded.push(`${key} load not given`)
-      if (said.serverW === undefined && servers.unstated) gainExcluded.push('server watts not stated')
       const gains = known ? Object.fromEntries(Object.entries(conduction(v.coolingC, v.outdoorC!)).map(([k, x]) => [k, x === 0 ? 0 : -x])) : {}
       const coolingGain = load(known ? { ...gains, ...internal, solar: v.solar * windowArea } : internal, gainExcluded, known)
 
@@ -657,19 +709,26 @@ export function estimate(doc: Document, registry: Registry, scenario: Scenario):
         cooling: capacity('cooling', coolingGain, items, ducted('cooling'), 'room'),
         equipmentIds: items.map((e) => e.id),
         warnings: own,
+        missingLoads,
+        drawnW: { servers: heat.servers, assumedServers: heat.assumed, other: heat.other },
       })
     }
   }
+
+  // Enclosed floor that no room names is in no load: the totals are then a lower bound.
+  const unnamed = unnamedSpaces(doc, registry, scenario)
 
   if (!rooms.length) warnings.push('no rooms on the drawing: add a room inside walls to estimate it')
   const enclosed = rooms.filter((r) => r.enclosed)
   if (enclosed.length < rooms.length) warnings.push('rooms that are not enclosed are left out of the totals')
   const heatingLoss = totalLoad(enclosed.map((r) => r.heatingLoss))
   const coolingGain = totalLoad(enclosed.map((r) => r.coolingGain))
-  if (enclosed.length < rooms.length) {
+  const leftOut = [...(enclosed.length < rooms.length ? ['rooms that are not enclosed'] : []), ...(unnamed.count ? ['enclosed spaces with no room name'] : [])]
+  if (unnamed.count) warnings.push(`${unnamed.count} enclosed space(s) with no room name (${unnamed.areaM2.toFixed(1)} m²) are left out of the totals, with any equipment in them: name each one, and set one that is outdoors to Open to the sky`)
+  if (leftOut.length) {
     for (const l of [heatingLoss, coolingGain]) {
       l.complete = false
-      l.excluded.push('rooms that are not enclosed')
+      l.excluded.push(...leftOut)
     }
   }
 
@@ -688,6 +747,7 @@ export function estimate(doc: Document, registry: Registry, scenario: Scenario):
     assumptions: assumptionsOf(scenario, v),
     rooms,
     equipment,
+    service: serviceAreas(rooms, equipment),
     totals: {
       floorAreaM2: enclosed.length ? enclosed.reduce((sum, r) => sum + r.floorAreaM2!, 0) : null,
       volumeM3: enclosed.length ? enclosed.reduce((sum, r) => sum + r.volumeM3!, 0) : null,
@@ -698,6 +758,32 @@ export function estimate(doc: Document, registry: Registry, scenario: Scenario):
     },
     warnings,
   }
+}
+
+/** Less floor than this, in m², or narrower than this, in mm, is a gap between walls and not a space. */
+const SLIVER_M2 = 0.5
+const SLIVER_MM = 300
+
+/** The enclosed spaces of the building that carry no room name, on the levels without one too. */
+function unnamedSpaces(doc: Document, registry: Registry, scenario: Scenario): { count: number; areaM2: number } {
+  const ids = new Set(planIds(doc, scenario))
+  if (!scenario.planId) {
+    const pages = new Set([...ids].map((id) => (doc.nodes[id]?.type === 'level' ? doc.nodes[id].parent : id)))
+    for (const n of Object.values(doc.nodes)) if (n.type === 'level' && pages.has(n.parent)) ids.add(n.id)
+  }
+  let count = 0
+  let total = 0
+  for (const planId of ids) {
+    const named = new Set(roomsOf(doc, planId).map((room) => roomAt(doc, planId, room)))
+    for (const region of roomRegions(doc, planId)) {
+      if (named.has(region)) continue
+      const areaM2 = floorArea(doc, planId, region) / 1e6
+      if (areaM2 < SLIVER_M2 || (2 * region.area) / regionPerimeter(region) < SLIVER_MM) continue
+      count++
+      total += areaM2
+    }
+  }
+  return { count, areaM2: total }
 }
 
 /** What of the scenario or the choice of plans a person should know is not as they may think. */
@@ -719,7 +805,9 @@ function assumptionsOf(scenario: Scenario, v: ReturnType<typeof resolved>): stri
     ESTIMATE_LABEL,
     'Steady state at one outdoor temperature; sensible heat only, no moisture (latent) load, thermal mass, thermal bridges or duct losses.',
     `U-values in W/m²K: walls ${v.wallU}, windows ${v.windowU}, doors ${v.doorU}, roof ${v.roofU}, floor ${v.floorU} (${ENVELOPE_PRESETS[scenario.envelope?.preset ?? DEFAULTS.preset].label}${own.length ? `; given: ${own.join(', ')}` : ''}).`,
-    `Setpoints ${v.heatingC} °C heating, ${v.coolingC} °C cooling; infiltration ${v.ach} air changes per hour.`,
+    `Setpoints ${v.heatingC} °C heating, ${v.coolingC} °C cooling; air leakage ${v.ach} air changes per hour with outdoor air (a rule of thumb, not a blower-door test).`,
+    `Drawn equipment that states watts is counted as heat without being typed; a drawn server that states none counts ${ASSUMED_SERVER_W} W (assumed), as in the airflow preview. A scenario’s server watts replace the drawn servers’ figure.`,
+    ...(v.floorExposed ? ['The raised floor is taken to have outdoor air under it; a closed, skirted crawl space is usually milder, so this leans high.'] : []),
     'A wall is exterior where no enclosed space lies across it. Every enclosed space is taken as being at the same temperature, so interior walls and doors pass no heat (garages and unheated rooms included).',
     'Wall areas are measured on the inside faces, at ceiling height. Doors and windows not set to open are taken as closed; airflow through open ones is not modelled. Roof windows are not counted.',
     `The ceiling loses heat only under the sky (by default where no level above has an enclosed space; a level above covers the whole of the one below, however small it is), the floor only when marked exposed (${v.floorExposed ? 'it is' : 'it is not'}; ground losses are not modelled).`,

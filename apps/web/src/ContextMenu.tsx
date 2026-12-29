@@ -42,7 +42,7 @@ const ON_SELECTION = [
   null,
   'file.exportSelection',
 ]
-const ON_NOTHING = ['edit.paste', 'edit.pasteInPlace', 'edit.selectAll', null, 'view.zoomToFit', null, 'warehouse.components', 'file.importPlan']
+const ON_NOTHING = ['edit.paste', 'edit.pasteInPlace', 'edit.selectAll', null, 'view.zoomToFit', null, 'view.equipment', 'warehouse.components', 'file.importPlan']
 
 /** Closes the menu without doing anything: the point it was opened at is forgotten too, so that no later command acts there. */
 const close = () => useStore.setState({ contextMenu: null, menuPoint: null })

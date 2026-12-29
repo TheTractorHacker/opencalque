@@ -1,11 +1,13 @@
 import type { FlowField, FlowSetup } from '@opencalque/homeos/flow-types'
 import * as THREE from 'three'
+import { airTest } from './airPlan'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { fitRoom, lookOf, type Look, type Preset } from './camera'
 import { KINDS, SCALES, type ColourBy } from './colors'
 import { drawLabels, type Box } from './labels'
 import { FieldTextures } from './layers/field'
 import { Governor } from './layers/governor'
+import { straying } from './layers/particleCpu'
 import { ParticleLayer, type Look as Drawn } from './layers/particles'
 import { STAGNATION_COLOURS, StagnationLayer } from './layers/stagnation'
 import { StreamlineLayer } from './layers/streamlines'
@@ -14,7 +16,7 @@ import { VectorLayer } from './layers/vectors'
 import type { FlowViewOptions } from './options'
 import { extremesAt, SliceLayer } from './plane'
 import { scaleTexture, type Shared } from './ribbons'
-import { buildRoom, shownRooms, type Label, type Room } from './room'
+import { buildRoom, DOOR_OPEN, DOOR_SHUT, shownRooms, swingHeads, type Label, type Room } from './room'
 import { available, beyondRange, rangeOf, type Quality } from './trails'
 
 /*
@@ -41,6 +43,8 @@ export interface Overlay {
   legend?: (by: ColourBy) => { title: string; format: (value: number) => string }
   /** The names of stagnant, calm and draughty air, drawn under the scales with the stagnation map. */
   stagnation?: [string, string, string]
+  /** What is said of the door the pointer is over. */
+  door?: (name: string, open: boolean) => string
   /** A speed with its unit, as the settings write it; m/s when left out. */
   speed?: (ms: number) => string
   /** Measured readings named where their sensors are, plan mm. */
@@ -88,6 +92,8 @@ export class FlowView {
   private eyeWas = ''
   /** Set when the picture is to be drawn anew though nothing moves. */
   private redraw = true
+  /** Seconds into the sweeping of the oscillating fans, which runs with the air. */
+  private swung = 0
   private frame = 0
   private last = 0
   private onScreen = true
@@ -95,6 +101,11 @@ export class FlowView {
   private seen: IntersectionObserver
   private raycaster = new THREE.Raycaster()
   private dragging: THREE.Vector3 | null = null
+  private pressed: { x: number; y: number } | null = null
+  /** The door the pointer is over. */
+  private over: string | null = null
+  /** Asked when a door is pressed in the picture: to be open, or shut. */
+  onDoor: (id: string, open: boolean) => void = () => {}
   private recording: { recorder: MediaRecorder; canvas: HTMLCanvasElement } | null = null
   private background: THREE.CanvasTexture
   /** Told where the cross-section is dragged to: its height, or its x or y of the plan, mm. */
@@ -202,6 +213,30 @@ export class FlowView {
     return { fps: this.governor.fps, particles: shown, asked, gpu: this.particles.gpu, graphics: String(gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), geometries, textures }
   }
 
+  /** What of the particles and their trails lies where no air is (`straying`); null with no air drawn. */
+  check() {
+    const read = this.field && this.particles.read()
+    if (!read) return null
+    const o = this.field!.originMm
+    const exact = airTest(this.setup!)
+    // Up to two centimetres into a wall counts as at its face: the grid of the walls the card reads is that fine.
+    const inAir = (x: number, y: number, z: number) => [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]].some(([dx, dy]) => exact(o.x + x * 1000 + dx, o.y + y * 1000 + dy, o.z + z * 1000))
+    return straying(this.field!, read.state, read.history, read, inAir, this.textures.walled)
+  }
+
+  /** Puts the eye at an azimuth and elevation (degrees) round what it looks at, `zoom` times as near: for probes. */
+  orbit(azimuthDeg: number, elevationDeg: number, zoom = 1): void {
+    const off = this.camera.position.clone().sub(this.controls.target)
+    const radius = off.length() / zoom
+    const [a, e] = [(azimuthDeg * Math.PI) / 180, (elevationDeg * Math.PI) / 180]
+    off.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(radius)
+    this.camera.position.copy(this.controls.target).add(off)
+    this.tween = null
+    this.moved = true
+    this.controls.update()
+    this.redraw = true
+  }
+
   private restored = () => {
     this.particles.reset()
     this.redraw = true
@@ -264,6 +299,16 @@ export class FlowView {
     }
   }
 
+  /** Unless looking from underneath is allowed, neither the eye nor what it looks at goes under the floor. */
+  private keepAbove(): void {
+    if (this.options.below || !this.setup) return
+    const target = this.controls.target
+    const held = Math.max(0, Math.min(this.setup.heightMm / 1000, target.y))
+    this.camera.position.y += held - target.y
+    target.y = held
+    if (this.camera.position.y < 0.08) this.camera.position.y = 0.08
+  }
+
   private viewKey(): string {
     return JSON.stringify([this.setup!.outline, this.setup!.heightMm, this.setup!.rooms?.map((r) => r.id), this.options.isolatedRoom])
   }
@@ -290,6 +335,7 @@ export class FlowView {
       free(this.room.group)
     }
     this.room = buildRoom(this.setup!, this.centre, this.options)
+    swingHeads(this.room.swings, this.swung)
     this.scene.add(this.room.group)
     this.drawn = ''
   }
@@ -341,6 +387,7 @@ export class FlowView {
     this.redraw = true
     if (setup && field) {
       this.textures.isolate(setup, options.isolatedRoom)
+      this.textures.walls(setup)
       const of = (by: ColourBy) => ({ setup, field, centre, range: this.rangeFor(by) })
       this.particles.setData(of(options.colourBy))
       this.streamlines.setData(of(options.colourBy))
@@ -375,6 +422,8 @@ export class FlowView {
 
   private applyOptions(): void {
     const options = this.options
+    // Level with what is looked at, at the lowest; the floor is under that.
+    this.controls.maxPolarAngle = options.below ? Math.PI : Math.PI / 2 - 0.02
     for (const id of Object.keys(options.layers) as LayerId[]) this.layer(id).visible = options.layers[id]
     for (const layer of [this.particles, this.streamlines, this.heatmap, this.section, this.vectors, this.stagnation]) layer.setOptions(options)
     this.shared.uLut.value = this.scales[options.colourBy]
@@ -429,10 +478,19 @@ export class FlowView {
     this.raycaster.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((e.clientY - rect.top) / rect.height) * 2), this.camera)
   }
 
+  /** The door under the pointer. */
+  private doorAt(): Room['doors'][number] | undefined {
+    const doors = this.room?.doors ?? []
+    const hit = this.raycaster.intersectObjects(doors.map((d) => d.hit), false)[0]
+    return hit && doors.find((d) => d.hit === hit.object)
+  }
+
   private press = (e: PointerEvent) => {
     this.aim(e)
+    this.pressed = e.button === 0 ? { x: e.clientX, y: e.clientY } : null
     const hit = e.button === 0 ? this.raycaster.intersectObjects(this.handles())[0] : undefined
     if (!hit) return
+    this.pressed = null
     // Before the orbit hears it: the drag is the plane's.
     this.controls.enabled = false
     this.dragging = hit.object.position.clone()
@@ -443,7 +501,10 @@ export class FlowView {
     this.aim(e)
     const axis = this.section.axis
     if (!this.dragging) {
-      this.renderer.domElement.style.cursor = this.raycaster.intersectObjects(this.handles()).length ? (axis === 'z' ? 'ns-resize' : 'move') : ''
+      const handle = this.raycaster.intersectObjects(this.handles()).length > 0
+      const door = handle || e.buttons ? undefined : this.doorAt()
+      this.renderer.domElement.style.cursor = handle ? (axis === 'z' ? 'ns-resize' : 'move') : door ? 'pointer' : ''
+      this.hover(door)
       return
     }
     // Up and down: where the pointer's ray meets an upright plane through the knob, facing the eye. Across: a level one.
@@ -455,9 +516,25 @@ export class FlowView {
     this.onPlane(Math.round(mm / 10) * 10)
   }
 
-  private release = () => {
+  /** Names the door under the pointer, and says whether it is open. */
+  private hover(door: Room['doors'][number] | undefined): void {
+    const id = door?.id ?? null
+    if (id === this.over) return
+    this.over = id
+    this.drawn = ''
+    this.redraw = true
+  }
+
+  /** A press that went nowhere on a door asks for it to be opened or shut; one that moved turned the view. */
+  private release = (e: PointerEvent) => {
+    const from = this.pressed
+    this.pressed = null
     this.dragging = null
     this.controls.enabled = true
+    if (e.type !== 'pointerup' || !from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return
+    this.aim(e)
+    const door = this.doorAt()
+    if (door) this.onDoor(door.id, !door.open)
   }
 
   private tick = (time: number) => {
@@ -484,6 +561,7 @@ export class FlowView {
       if (t === 1) this.tween = null
     }
     this.controls.update()
+    this.keepAbove()
     this.camera.updateMatrixWorld()
     const eye = this.camera.matrixWorld.elements.map((v) => v.toFixed(4)).join()
     const { shown, asked } = this.particles.count
@@ -494,6 +572,8 @@ export class FlowView {
     this.eyeWas = eye
     this.redraw = false
     this.shared.uTime.value += dt
+    this.swung += dt
+    if (dt) this.particles.swing(this.swung)
     const range = this.rangeFor(this.options.colourBy)
     const ranged = this.shared.uRange.value
     const glide = playing ? Math.min(1, real * 4) : 1
@@ -505,7 +585,9 @@ export class FlowView {
     fog.far = distance + 11
     if (this.room) {
       for (const rotor of this.room.rotors) rotor.rotation.z += dt * 9
-      this.room.face(this.camera.position)
+      swingHeads(this.room.swings, this.swung)
+      const off = this.camera.position.clone().sub(this.controls.target)
+      this.room.face(this.camera.position, off.y > off.length() * 0.95)
     }
     this.streamlines.tick(dt)
     if (this.air.visible) {
@@ -542,7 +624,11 @@ export class FlowView {
       { left: 0, top: 0, right: legend ? 10 + legend : 0, bottom: legend ? 10 + parseFloat(this.legend.style.height) : 0 },
       { left: size.width - 270, top: 0, right: size.width, bottom: 40 },
     ]
-    drawLabels(this.names, [...this.room.labels, ...this.marks], this.camera, size, room, keep)
+    const door = this.room.doors.find((d) => d.id === this.over)
+    const named = door ? [{ text: this.overlay.door?.(door.name, door.open) ?? door.name, colour: door.open ? DOOR_OPEN : DOOR_SHUT, at: door.at }] : []
+    // From under a solid floor, nothing above it can be seen, nor is named over it.
+    const under = this.options.showFloor && this.camera.position.y < 0
+    drawLabels(this.names, under ? [] : [...named, ...this.room.labels, ...this.marks], this.camera, size, room, keep)
   }
 
   /** The quantities whose colours are on the picture, that of particles and lines first. */

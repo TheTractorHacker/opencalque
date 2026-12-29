@@ -186,6 +186,12 @@ const SolidSchema = z
         .min(3)
         .optional()
         .describe('Its outline at its top, point for point with "path" (and without "radius"): a slab that narrows or widens as it goes up, its sides leaning. Slices of it stacked make a round face upright.'),
+      bottoms: z
+        .array(Expr)
+        .min(3)
+        .optional()
+        .describe('Its underside sloping (a tilted louvre blade): how high it is over each point of "path" (without "radius"), in one plane. Given, with "tops", in place of what "bottom" and "top" say.'),
+      tops: z.array(Expr).min(3).optional().describe('Its top sloping, as "bottoms".'),
     }),
     z.object({ ...Solid, ellipse: z.object({ cx: Expr, cy: Expr, rx: Expr, ry: Expr }) }),
   ])
@@ -218,6 +224,10 @@ export const DeclarativeExtensionSchema = z
               type: z.enum(['number', 'boolean', 'string']),
               default: z.union([z.number(), z.boolean(), z.string()]),
               options: z.array(z.string()).optional(),
+              under: z
+                .string()
+                .optional()
+                .describe('The key of the parameter it says more about, one it means something only with some values of (an angle of swing under whether it swings): Properties sets it in under that one.'),
               instance: z
                 .boolean()
                 .optional()
@@ -228,8 +238,24 @@ export const DeclarativeExtensionSchema = z
                 .describe("'length' marks a number as a length in mm, shown in the unit the user works in; 'angle' as an angle in degrees; 'percent' as a percentage from 0 to 100, set with a slider that keeps it there (expressions should still clamp it: a file may hold any number)."),
             }),
           ),
+          let: z
+            .record(z.string().regex(/^[A-Za-z_]\w*$/), Expr)
+            .optional()
+            .describe('Values worked out once from the parameters, in the order given, which every expression of the object (its shapes, solids, "height") may then name, as it names a parameter: a sum used in many places (the cosine of a tilt) is written and worked out once. Each may name the ones before it.'),
           opening: z.object({ from: Expr, to: Expr }).optional().describe('Makes the object cut walls along this stretch of its X axis, like a door.'),
           height: Expr.optional().describe('How tall it stands on the floor, in mm, for elevations: furniture, appliances. An elevation draws it as a box of its width and this height, unless it has a "front".'),
+          rack: z
+            .object({ units: Expr, width: Expr, depth: Expr, bottom: Expr })
+            .optional()
+            .describe('Makes the object an equipment rack: its number of units, its footprint (centred on the insertion point, its front towards +Y) and how high unit 1 starts above its foot, in mm.'),
+          racked: z
+            .object({ at: z.string(), units: z.string(), depth: z.string().optional() })
+            .optional()
+            .describe('Makes the object go in a rack: the keys of the parameters that are the unit it starts at (1 the lowest, 0 not racked), how many units it takes, and its depth. Its middle in a rack\'s footprint, it is in that rack; its height above the floor then follows its unit.'),
+          through: z
+            .object({ width: Expr, from: Expr, to: Expr })
+            .optional()
+            .describe('For what is mounted on a wall and goes through it or through its window (a window air conditioner): its width, and from where (behind the face, negative) to where it reaches along its own Y. It then sits on the sill of a window it is put in front of.'),
           sill: z.string().optional().describe('For an opening: the key of the length parameter that is how high above the floor it starts, as a window\'s sill. An elevation moves it up and down by it.'),
           mount: z
             .union([
@@ -386,6 +412,8 @@ type SolidSource = NonNullable<DeclarativeExtension['objects'][number]['solids']
 function compileSolids(solids: SolidSource[]): (scope: Scope) => KindSolid[] {
   const compiled = solids.map(({ bottom, top, finish, beam, when, repeat, ...shape }) => ({
     draw: compileShapes(['path' in shape ? { ...withoutUpper(shape), closed: true } : shape] as Shape[])[0],
+    bottoms: 'bottoms' in shape && shape.bottoms ? shape.bottoms.map((e) => compileExpression(e)) : null,
+    tops: 'tops' in shape && shape.tops ? shape.tops.map((e) => compileExpression(e)) : null,
     upper: 'upper' in shape && shape.upper ? shape.upper.map(([x, y]) => [compileExpression(x), compileExpression(y)] as const) : null,
     when: when === undefined ? null : compileExpression(when),
     count: repeat ? compileExpression(repeat.count) : null,
@@ -404,7 +432,12 @@ function compileSolids(solids: SolidSource[]): (scope: Scope) => KindSolid[] {
       for (let i = 0; i < times && out.length < MAX_SHAPES; i++) {
         const inner = solid.count ? { ...scope, [solid.index]: i } : scope
         if (solid.when && !solid.when(inner)) continue
-        const [bottom, top] = [Number(solid.bottom(inner)), Number(solid.top(inner))]
+        const heights = (list: Compiled[] | null) => {
+          const values = list?.map((e) => Number(e(inner)))
+          return values && values.every(Number.isFinite) ? values : undefined
+        }
+        const [bottoms, tops] = [heights(solid.bottoms), heights(solid.tops)]
+        const [bottom, top] = [bottoms ? Math.min(...bottoms) : Number(solid.bottom(inner)), tops ? Math.max(...tops) : Number(solid.top(inner))]
         if (!Number.isFinite(bottom) || !Number.isFinite(top)) continue
         const drawn: Primitive[] = []
         solid.draw(inner, drawn)
@@ -415,7 +448,8 @@ function compileSolids(solids: SolidSource[]): (scope: Scope) => KindSolid[] {
           if (!ring) continue
           const leans = upper && upper.length === ring.length && upper.every((q) => Number.isFinite(q.x) && Number.isFinite(q.y))
           const beam = solid.beam && Number(solid.beam(inner))
-          out.push({ outline: ring, bottom, top, ...(leans ? { upper } : {}), ...(solid.finish ? { finish: solid.finish } : {}), ...(beam && Number.isFinite(beam) && beam > 0 ? { beam: Math.min(beam, 170) } : {}) })
+          const sloped = { ...(bottoms?.length === ring.length ? { bottoms } : {}), ...(tops?.length === ring.length ? { tops } : {}) }
+          out.push({ outline: ring, bottom, top, ...sloped, ...(leans ? { upper } : {}), ...(solid.finish ? { finish: solid.finish } : {}), ...(beam && Number.isFinite(beam) && beam > 0 ? { beam: Math.min(beam, 170) } : {}) })
         }
       }
     }
@@ -424,8 +458,8 @@ function compileSolids(solids: SolidSource[]): (scope: Scope) => KindSolid[] {
 }
 
 const withoutUpper = <T extends object>(shape: T): Omit<T, 'upper'> => {
-  const { upper: _, ...rest } = shape as T & { upper?: unknown }
-  return rest
+  const { upper: _, bottoms: __, tops: ___, ...rest } = shape as T & { upper?: unknown; bottoms?: unknown; tops?: unknown }
+  return rest as Omit<T, 'upper'>
 }
 
 /** The outline of a closed path or an ellipse, as a ring of points; null for anything else or what is not a number. */
@@ -446,6 +480,13 @@ export function declarativeExtension(json: unknown): Extension {
   const source = parsed.data
 
   const kinds: ParametricKind[] = source.objects.map((object) => {
+    const values = Object.entries(object.let ?? {}).map(([name, e]) => [name, compileExpression(e)] as const)
+    /** The parameters, what `wall` is, and the object's own values worked out from them. */
+    const scoped = (props: Record<string, any>, wall = 0): Scope => {
+      const scope: Scope = { ...props, wall }
+      for (const [name, value] of values) scope[name] = value(scope)
+      return scope
+    }
     const shapes = compileShapes(object.draw)
     const front = object.front && compileShapes(object.front)
     const side = object.side && compileShapes(object.side)
@@ -454,6 +495,13 @@ export function declarativeExtension(json: unknown): Extension {
     const tall = object.height === undefined ? null : compileExpression(object.height)
     const from = object.opening && compileExpression(object.opening.from)
     const to = object.opening && compileExpression(object.opening.to)
+    const numbers = <K extends string>(source: Record<K, string | number | boolean> | undefined) => {
+      if (!source) return undefined
+      const compiled = Object.entries(source).map(([key, e]) => [key, compileExpression(e as string | number | boolean)] as const)
+      return (props: Record<string, any>) => Object.fromEntries(compiled.map(([key, run]) => [key, Number(run(scoped(props)))])) as Record<K, number>
+    }
+    const rack = numbers(object.rack)
+    const through = numbers(object.through)
     const ports = object.ports?.map(({ when, ...port }) => ({ port, when: when === undefined ? null : compileExpression(when) }))
     return {
       kind: object.kind,
@@ -461,20 +509,23 @@ export function declarativeExtension(json: unknown): Extension {
       description: object.description,
       keywords: object.keywords,
       params: object.params,
-      opening: from && to ? (props) => ({ from: Number(from({ ...props, wall: 0 })), to: Number(to({ ...props, wall: 0 })) }) : undefined,
+      opening: from && to ? (props) => ({ from: Number(from(scoped(props))), to: Number(to(scoped(props))) }) : undefined,
       size: object.size,
       sill: object.sill,
-      height: tall ? (props) => Number(tall(props)) : undefined,
+      height: tall ? (props) => Number(tall(scoped(props))) : undefined,
       mount: object.mount,
+      ...(rack ? { rack } : {}),
+      ...(object.racked ? { racked: object.racked } : {}),
+      ...(through ? { through } : {}),
       ...(object.hangs ? { hangs: true } : {}),
       category: object.category,
       box: object.box && boxOf(object.box.width, object.box.height),
-      build: (props, env) => drawShapes(shapes, { ...props, wall: env.wallThickness ?? 0 }),
-      front: front ? (props) => drawShapes(front, { ...props, wall: 0 }) : undefined,
-      side: side ? (props) => drawShapes(side, { ...props, wall: 0 }) : undefined,
-      back: back ? (props) => drawShapes(back, { ...props, wall: 0 }) : undefined,
-      solids: solids ? (props, env) => solids({ ...props, wall: env?.wallThickness ?? 0 }) : undefined,
-      ports: ports ? (props) => ports.filter(({ when }) => !when || when({ ...props, wall: 0 })).map(({ port }) => port) : undefined,
+      build: (props, env) => drawShapes(shapes, scoped(props, env.wallThickness ?? 0)),
+      front: front ? (props) => drawShapes(front, scoped(props)) : undefined,
+      side: side ? (props) => drawShapes(side, scoped(props)) : undefined,
+      back: back ? (props) => drawShapes(back, scoped(props)) : undefined,
+      solids: solids ? (props, env) => solids(scoped(props, env?.wallThickness ?? 0)) : undefined,
+      ports: ports ? (props) => ports.filter(({ when }) => !when || when(scoped(props))).map(({ port }) => port) : undefined,
     }
   })
 
@@ -489,6 +540,8 @@ export function declarativeExtension(json: unknown): Extension {
       kind.solids?.(defaults, {})
       kind.height?.(defaults)
       kind.opening?.(defaults)
+      kind.rack?.(defaults)
+      kind.through?.(defaults)
       kind.ports?.(defaults)
     } catch (error) {
       throw new Error(`Not a valid extension: object "${kind.kind}": ${(error as Error).message}`)

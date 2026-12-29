@@ -23,7 +23,7 @@ export interface Arrow {
 }
 
 /** The arrows of a field, on a grid of `spacingMm` (widened when there would be too many) centred over it. */
-export function arrowsOf(field: FlowField, spacingMm: number, by: FlowViewOptions['colourBy'], shows: (x: number, y: number) => boolean = () => true): { spacingMm: number; arrows: Arrow[] } {
+export function arrowsOf(field: FlowField, spacingMm: number, by: FlowViewOptions['colourBy'], shows: (x: number, y: number, z: number) => boolean = () => true): { spacingMm: number; arrows: Arrow[] } {
   const size = [field.nx, field.ny, field.nz].map((n) => n * field.cellMm)
   let spacing = Math.max(field.cellMm, spacingMm)
   const counts = () => size.map((s) => Math.max(1, Math.floor(s / spacing)))
@@ -37,7 +37,7 @@ export function arrowsOf(field: FlowField, spacingMm: number, by: FlowViewOption
     for (let j = 0; j < ny; j++) {
       for (let i = 0; i < nx; i++) {
         const at: Arrow['at'] = [first[0] + i * spacing, first[1] + j * spacing, first[2] + k * spacing]
-        if (!shows(at[0], at[1]) || !sampleFieldInto(field, at[0], at[1], at[2], out)) continue
+        if (!shows(at[0], at[1], at[2]) || !sampleFieldInto(field, at[0], at[1], at[2], out)) continue
         const speed = Math.hypot(out[0], out[1], out[2])
         if (speed < STILL) continue
         const cell = [0, 1, 2].map((a) => Math.floor((at[a] - [field.originMm.x, field.originMm.y, field.originMm.z][a]) / field.cellMm))
@@ -86,7 +86,7 @@ export class VectorLayer implements FlowLayer {
     if (!this.dirty || !data || !options || !this.object.visible) return
     this.dirty = false
     const { field, centre, range } = data
-    const { arrows, spacingMm } = arrowsOf(field, options.vectors.spacingMm, options.colourBy, (x, y) => this.textures.shows(x, y))
+    const { arrows, spacingMm } = arrowsOf(field, options.vectors.spacingMm, options.colourBy, (x, y, z) => this.textures.shows(x, y) && !this.textures.walled((x - field.originMm.x) / 1000, (y - field.originMm.y) / 1000, (z - field.originMm.z) / 1000))
     if (!this.mesh || this.mesh.instanceMatrix.count < arrows.length) {
       this.drop()
       this.mesh = new THREE.InstancedMesh(this.shape, this.paint, Math.max(64, Math.ceil(arrows.length * 1.3)))

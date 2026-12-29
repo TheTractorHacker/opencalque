@@ -74,6 +74,15 @@ describe('estimates', () => {
     expect(inputs.find((i) => i.key === 'envelope.wallU')).toMatchObject({ status: 'default', basis: 'default', value: 0.5 })
   })
 
+  it('marks the totals as a lower bound where an enclosed space has no room name', () => {
+    const named = estimate(house(), registry, cold)
+    expect(named.totals.heatingLoss.excluded).toEqual([])
+    const unnamed = estimate(applyOps(house(), [{ op: 'remove_node', id: 'b' }]), registry, cold)
+    expect(unnamed.totals.heatingLoss).toMatchObject({ complete: false, excluded: ['enclosed spaces with no room name'] })
+    expect(unnamed.totals.heating.verdict).not.toBe('meets')
+    expect(unnamed.warnings.join()).toContain('1 enclosed space(s) with no room name (12.0 m²)')
+  })
+
   it('takes airflow and capacity only from what states them', () => {
     const doc = house([thing('ac', 'tech.windowac', 2000, 1500, { capacityBtuh: 8000 })])
     const r = a(doc)
@@ -200,7 +209,25 @@ describe('review regressions', () => {
     const doc = house([thing('h', 'tech.heater', 2000, 1500, { watts: 1500 }), thing('s1', 'tech.server', 1000, 2000, { watts: 300 }), thing('s2', 'tech.server', 3000, 2000)])
     const inputs = wizardInputs(doc, registry, cold)
     expect(inputs.find((i) => i.key === 'equipment.h.capacityBtuh')).toMatchObject({ status: 'default', basis: 'default' })
-    expect(inputs.find((i) => i.key === 'loads.a.serverW')).toMatchObject({ status: 'missing', value: null })
+    expect(inputs.find((i) => i.key === 'loads.a.serverW')).toMatchObject({ status: 'default', basis: 'default', value: 500 })
+  })
+
+  it('counts drawn equipment as the airflow preview does, an assumed server included, and says what is not given', () => {
+    const doc = house([thing('s1', 'tech.server', 1000, 2000, { watts: 300 }), thing('s2', 'tech.server', 3000, 2000), thing('sw', 'tech.switch', 2000, 2000, { watts: 45 })])
+    const r = a(doc)
+    expect(r.coolingGain.components).toMatchObject({ servers: 500, drawn: 45, equipment: null, people: null })
+    expect(r.drawnW).toEqual({ servers: 500, assumedServers: 1, other: 45 })
+    expect(r.missingLoads).toEqual(['people', 'equipment', 'lighting'])
+    expect(r.warnings.join()).toContain('200 W each is assumed')
+    expect(a(doc, updateScenario(cold, { loads: { a: { serverW: 900 } } })).coolingGain.components.servers).toBe(900)
+  })
+
+  it('sets each unit against the rooms it serves', () => {
+    const doc = house([thing('ac', 'tech.windowac', 6000, 0, { capacityBtuh: 8000 })])
+    const result = estimate(doc, registry, createScenario('hot', { outdoor: { tempC: 35 } }))
+    expect(result.service).toHaveLength(1)
+    expect(result.service[0]).toMatchObject({ unitIds: ['ac'], roomIds: ['b'], heating: null, cooling: { installedBtuh: 8000 } })
+    expect(result.service[0].cooling!.requiredBtuh).toBeCloseTo(result.rooms.find((r) => r.roomId === 'b')!.coolingGain.btuh!, 3)
   })
 
   it('offers the envelope preset, and asks of each key once over several plans', () => {

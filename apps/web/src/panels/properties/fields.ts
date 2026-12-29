@@ -1,6 +1,7 @@
-import { add, ceilingKind, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, type LinkedDef, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, propsInPlace, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern, type Remark, type WorkedDef } from '@opencalque/core'
+import { add, ceilingKind, CONTROL, DEFAULT_WALL_HEIGHT, turnViewPatch, viewTurn, MOSAIC_COLUMNS, MOSAIC_MAX_COLUMNS, MOSAIC_MAX_ROWS, MOSAIC_MAX_SPAN, SHADE_FILL, SUNLIT_FILL, sheetScaleAt, viewScale, type NodeOf, type Document, drawnSolid, type LinkedDef, frameGrips, heightInPlace, heightOf, levelCeiling, planWallHeight, rootOf, slabThickness, type Node, norm, OBJECT_FILL, type Op, type ParametricKind, portsOf, propsInPlace, resizeFrame, resizePatch, scale, sub, TAG_FIELDS, TEXT_FIELDS, type Pattern, type Remark, type WorkedDef, rackAt, rackClashes, rackSlot, rackSpec } from '@opencalque/core'
 import { msg, t } from '../../i18n'
 import { registry } from '../../extensions'
+import { toast } from '../../windows'
 import { frameShown } from '../../perspective/seen'
 
 /* The fields of the Properties panel, by type of object: which properties are shown, under which heading, as what kind of field. */
@@ -41,6 +42,8 @@ export interface FieldSpec {
   max?: number
   /** The number is a percentage, set with a slider and kept from 0 to 100 (`PercentField`). */
   percent?: boolean
+  /** A slider of this range under the number, to set it by hand. */
+  slider?: { min: number; max: number }
   /** The property may be cleared by emptying the field. */
   optional?: boolean
   /** For a number with no fallback: what it means unset, written faint in the empty field. Dragged with Alt, it starts from 0. */
@@ -1019,6 +1022,30 @@ function autoDimensionFields(doc: Document): FieldSpec[] {
   ]
 }
 
+/** Sets the unit a racked device starts at, or how many it takes, unless something else is there: then says so and changes nothing. */
+const rackSet =
+  (key: string) =>
+  (node: Node, value: unknown, doc: Document): Op[] => {
+    if (node.type !== 'parametric' || typeof value !== 'number') return []
+    const racked = registry.parametric.get(node.kind)!.racked!
+    const props = { ...node.props, [key]: Math.max(key === racked.units ? 1 : 0, Math.floor(value)) }
+    const slot = rackSlot({ ...node, props }, registry)!
+    const rack = slot.u >= 1 ? rackAt(doc, node, registry) : null
+    if (rack) {
+      const units = rackSpec(rack, registry)!.units
+      const clash = rackClashes(doc, rack, registry, node.id, slot.u, slot.size)[0]
+      if (slot.u + slot.size - 1 > units) {
+        toast(t('It does not fit there: the rack has {n} units', { n: units }))
+        return []
+      }
+      if (clash) {
+        toast(t('{name} is already in that unit', { name: clash.name ?? t(registry.parametric.get(clash.kind)?.label ?? clash.kind) }))
+        return []
+      }
+    }
+    return [{ op: 'update_node', id: node.id, patch: { props } }]
+  }
+
 export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
   const fields = node.type === 'room' ? roomFields(node, doc) : node.type === 'link' ? linkFields(node, doc) : node.type === 'autodimensions' ? autoDimensionFields(doc) : (FIELDS[node.type] ?? [])
   // What every placed object has, first: where it is (X, Y, and Z, its height above the floor),
@@ -1054,6 +1081,10 @@ export function fieldsOf(node: Node, doc: Document): FieldSpec[] {
           ? { pictured: { view: 'front' as const, props: (value: string) => ({ [p.key]: value, [p.presets!]: [] }) } }
           : {}),
     }
+    // Where louvres point is slid as well as typed. The range is what a slider offers, not a rating.
+    if (p.key === 'louverUp' || p.key === 'louverSide') field.slider = { min: -60, max: 60 }
+    // A unit of a rack that something else is in is refused.
+    if (kind?.racked && (p.key === kind.racked.at || p.key === kind.racked.units)) field.set = rackSet(p.key)
     return p.presets ? presetChoice(field, p.key, p.presets, node) : p.none ? noneChoice(field, p.key, p.none, p.label) : field
   }
   // The heading a parameter says it goes under (a base unit's Top, its Fronts), else the kind's name.

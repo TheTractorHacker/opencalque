@@ -1,4 +1,5 @@
 import { boundsOf, boundsOfPoints, buildScene, cameraPrimitives, isVisible, lookedAt, nodePrimitives, rootOf, sceneBounds, seenArea, unionBounds, type Bounds, type Node } from '@opencalque/core'
+import { visibleArea } from '../view'
 import { camerasOf, framesOf } from '../perspective/seen'
 import { registry } from '../extensions'
 import { editComponent, showPage } from '../navigation'
@@ -53,6 +54,32 @@ export function zoomBy(factor: number): void {
   const cx = viewport.width / 2
   const cy = viewport.height / 2
   useStore.setState({ view: { zoom, x: cx - ((cx - view.x) / view.zoom) * zoom, y: cy - ((cy - view.y) / view.zoom) * zoom } })
+}
+
+/**
+ * The view for a drawing area that has given up, or taken back, room at its side: the middle of
+ * what was seen stays in the middle, and it is seen smaller where what of the drawing was in view
+ * would no longer be.
+ */
+export function keepInView(from: { width: number; height: number }, to: { width: number; height: number }): void {
+  const { doc, scope, view } = get()
+  const seen = visibleArea(view, from)
+  const drawn = sceneBounds(buildScene(doc, scope, registry))
+  if (!seen) return
+  const b = drawn && { minX: Math.max(seen.minX, drawn.minX), minY: Math.max(seen.minY, drawn.minY), maxX: Math.min(seen.maxX, drawn.maxX), maxY: Math.min(seen.maxY, drawn.maxY) }
+  const some = !!b && b.maxX > b.minX && b.maxY > b.minY
+  let middle = { x: (seen.minX + seen.maxX) / 2, y: (seen.minY + seen.maxY) / 2 }
+  let zoom = view.zoom
+  const margin = 24
+  // Narrower, the toolbar wraps onto a second row: room is left for it over and under.
+  const foot = to.width < from.width ? 100 : 0
+  const fits = !some || (Math.max(middle.x - b.minX, b.maxX - middle.x) * 2 * zoom <= to.width && Math.max(middle.y - b.minY, b.maxY - middle.y) * 2 * zoom <= to.height - 2 * foot)
+  if (!fits) {
+    middle = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }
+    zoom = Math.min(zoom, (to.width - 2 * margin) / (b.maxX - b.minX), (to.height - 2 * Math.max(margin, foot)) / (b.maxY - b.minY))
+    if (!(zoom > 0)) zoom = view.zoom
+  }
+  useStore.setState({ viewport: to, view: { zoom, x: to.width / 2 - middle.x * zoom, y: to.height / 2 - middle.y * zoom } })
 }
 
 /** Brings the whole of what is drawn into view, with the views of its viewpoints in their frames on the plan. */

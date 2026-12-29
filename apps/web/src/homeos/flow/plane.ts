@@ -39,9 +39,21 @@ const FRAGMENT = /* glsl */ `
   varying float vDepth;
   void main() {
     vec3 p = clamp(vAir, vec3(0.001), uCell * uSize - 0.001);
+    // Up to the walls' faces, and no further: the cells alone would stop short of them or run into them.
+    if (walled(p) || shownAt(p) < 0.5) discard;
+    // Between the last cell and a wall's face, the value of the air next to it, across the cut.
+    if (textureLod(uVel, uvw(p), 0.0).a < 0.5) {
+      vec3 found = p;
+      for (int n = 0; n < 8; n++) {
+        vec3 step = vec3(n % 2 == 0 ? uCell : -uCell, 0.0, 0.0) * (n < 4 ? 0.7 : 1.3);
+        if ((n / 2) % 2 == 1) step = step.yxz;
+        if (textureLod(uVel, uvw(p + step), 0.0).a >= 0.5 && !walled(p + step)) { found = p + step; break; }
+      }
+      p = found;
+    }
     float air = textureLod(uVel, uvw(p), 0.0).a;
     float v = valueAt(p, uKind);
-    if (air < 0.5 || v < -1e8 || shownAt(p) < 0.5) discard;
+    if (air < 0.01 || v < -1e8) discard;
     float value = clamp((v - uRange.x) / max(1e-4, uRange.y - uRange.x), 0.0, 1.0);
     vec3 colour = texture2D(uLut, vec2(value, 0.5)).rgb;
     // Contours at each tenth of the scale: the eye reads a value by them.

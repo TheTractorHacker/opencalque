@@ -16,7 +16,7 @@ import { MaterialChoice, type MaterialOption } from '../../MaterialChoice'
 import { materialChoices, materialInOps, unfilledPatch } from '../../materials'
 import { showPanel } from '../../dock'
 import { WeightChoice } from '../../WeightChoice'
-import { DashPicker, Field, FieldPair, IconButton, OneOf, OpacitySlider, PercentField, PICTURE_LINE, PictureRow, ProportionLock, Section, YesNo } from '../../ui'
+import { DashPicker, Field, FieldPair, IconButton, OneOf, OpacitySlider, PercentField, PICTURE_LINE, PictureRow, ProportionLock, Section, SliderRow, YesNo } from '../../ui'
 import { formatAngle, formatLength, formatNumber } from '../../units'
 import { FONTS, GEOMETRY, LOOK, LOOK_SECTIONS, rowName, rowsOf, type FieldSpec, type Option } from './fields'
 import { ListField } from './ListField'
@@ -76,7 +76,11 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
     // An angle turns each object about its own middle, as the knob above a box does, not about
     // the point its position is measured from. Read afresh: dragging the number writes many times.
     const now = useStore.getState().doc
-    if (field.set) return apply(nodes.flatMap((n) => (now.nodes[n.id] ? field.set!(now.nodes[n.id], next, now) : [])))
+    if (field.set) {
+      // Nothing to do (a unit of a rack refused) is no step of undo.
+      const ops = nodes.flatMap((n) => (now.nodes[n.id] ? field.set!(now.nodes[n.id], next, now) : []))
+      return ops.length > 0 && apply(ops)
+    }
     if (field.path === 'rotation' && typeof next === 'number' && now.nodes[node.id]) {
       return apply(turnToOps(now, nodes.map((n) => now.nodes[n.id]).filter(Boolean), next, registry))
     }
@@ -129,7 +133,7 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
     const automatic = !!field.auto && !mixed && nodes.every((n) => valueOf(field, n, doc) === undefined)
     const auto = field.auto && !field.readOnly?.(node, doc) ? field.auto : undefined
     const autoSaid = auto && <AutoSaid node={node} value={same ? implied : undefined} auto={auto} />
-    return (
+    const typed = (
       <Field
         label={t(field.label)}
         placeholder={mixed || (implied !== undefined && !same) ? t('Mixed') : (faint ?? (field.empty && t(field.empty)))}
@@ -150,6 +154,13 @@ export function FieldRow({ node, nodes, field, update }: { node: Node; nodes: No
         after={auto && !automatic && <FollowAgain said={autoSaid} put={() => commit(undefined)} />}
         onCommit={commit}
       />
+    )
+    if (!field.slider) return typed
+    return (
+      <>
+        {typed}
+        <SliderRow label={t(field.label)} {...field.slider} value={typeof value === 'number' ? value : 0} onChange={commit} />
+      </>
     )
   }
   if (field.type === 'dash') {
@@ -557,6 +568,8 @@ export interface SectionExtra {
   title: string
   before?: ReactNode
   after?: ReactNode
+  /** Put first, before Geometry: what one selected the object to work in (a rack's front). */
+  first?: boolean
 }
 
 /**
@@ -580,6 +593,8 @@ export function Sections({ node, nodes = [node], fields, update, pick, extras = 
     else titles.splice(at, 0, title)
     at++
   }
+  const first = extras.find((extra) => extra.first)?.title
+  if (first) titles.unshift(...titles.splice(titles.indexOf(first), 1))
   // A single wall can have its lines styled one by one; the view follows what the wall says, and the button opens it.
   const wall = nodes.length === 1 && node.type === 'wall' ? node : null
   const [byEdge, setByEdge] = useState(false)

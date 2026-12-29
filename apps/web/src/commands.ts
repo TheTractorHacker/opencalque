@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { addPlanningLayers } from './actions/homeos'
+import { addPlanningLayers, openHomeAssistant } from './actions/homeos'
 import { askTradeSheet, canAskTradeSheet } from './actions/tradeSheet'
 import { platform } from './platform'
 import { stepTab, useTabs } from './tabs'
@@ -349,6 +349,8 @@ const STATIC: Command[] = [
   { id: 'file.clearAssistantHistory', title: msg('Clear the experts’ history'), category: 'File', keywords: 'origin provenance who added assistant ai privacy', when: hasOrigins, run: () => void apply(clearOriginOps(get().doc)) },
   { id: 'homeos.open', title: msg('HomeOS planner'), category: 'HomeOS', global: true, interrupts: true, keywords: 'cables devices inventory history energy hvac heating cooling estimate simulation energyplus openfoam', run: () => useWindows.setState({ homeosOpen: true }) },
   { id: 'homeos.flow', title: msg('Flow simulation'), category: 'HomeOS', global: true, interrupts: true, keywords: 'airflow air flow animation particles streamlines velocity temperature hvac fan vent 3d cfd openfoam', run: () => useWindows.setState({ flowOpen: true }) },
+  { id: 'view.equipment', title: msg('Equipment palette'), category: 'HomeOS', keywords: 'air conditioner ac fan rack server network camera sensor power devices toolbar', checked: () => prefs().showEquipment, run: () => setPrefs({ showEquipment: !prefs().showEquipment }) },
+  { id: 'homeos.homeAssistant', title: msg('Home Assistant settings'), category: 'HomeOS', global: true, interrupts: true, keywords: 'home assistant connection address token entities sync', run: openHomeAssistant },
   { id: 'homeos.layers', title: msg('Add the HomeOS planning layers'), category: 'HomeOS', interrupts: true, keywords: 'network security lighting plumbing survey', run: addPlanningLayers },
   { id: 'file.drawingSettings', title: msg('Drawing settings'), category: 'File', global: true, interrupts: true, keywords: 'units decimal comma square feet metres project client address author', run: () => useWindows.setState({ drawingSettingsOpen: true }) },
   { id: 'file.export', title: msg('Export…'), category: 'File', keys: ['Mod+P', 'Mod+E'], global: true, interrupts: true, keywords: 'pdf svg dxf print', run: () => useWindows.setState({ exportOpen: true, exportSelection: false }) },
@@ -609,7 +611,7 @@ const STATIC: Command[] = [
     id: 'edit.flipSide',
     title: msg('Flip: the wall being drawn to the other side, a door to its other hinge'),
     category: 'Edit',
-    keywords: 'flip swap side hinge swing turn over',
+    keywords: 'flip swap side hinge swing turn over around window air conditioner indoors',
     keys: ['Shift+Space'],
     when: canFlipSide,
     run: flipSide,

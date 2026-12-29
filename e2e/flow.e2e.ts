@@ -120,13 +120,39 @@ test('a whole house is chosen, and its doors opened', async ({ page }) => {
   d.room('Office', 6500, 1500)
   d.node('parametric', { id: 'supply', kind: 'tech.supplyvent', name: 'North supply', x: 2000, y: 1200, rotation: 0, props: {} })
   await startWith(page)
+  // The debug handle, to find where the door is in the picture.
+  await page.addInitScript(() => localStorage.setItem('opencalque.debug', '1'))
   await openEditor(page)
   await choose(page, () => page.keyboard.press('Control+o'), 'house.opencalque', d.json())
   await expect(objectRows(page).first()).toBeVisible()
   await openFlow(page)
   await pickIn(page, flow(page).getByRole('combobox', { name: 'Space' }), 'Whole house')
-  const door = flow(page).getByRole('checkbox', { name: /door/i })
+  const door = flow(page).getByRole('checkbox', { name: /\bdoor\b/i })
   await expect(door).not.toBeChecked()
+
+  // A press on the door in the picture opens it, and another shuts it: its box follows.
+  await flow(page).getByRole('button', { name: 'Top', exact: true }).click()
+  await page.waitForTimeout(1500)
+  const inPicture = () =>
+    page.evaluate(() => {
+      type View = { camera: unknown; renderer: { domElement: HTMLCanvasElement }; room: { doors: { hit: { position: { clone(): { project(camera: unknown): { x: number; y: number } } } } }[] } }
+      const view = (window as unknown as { opencalque: { flow(): View } }).opencalque.flow()
+      const box = view.renderer.domElement.getBoundingClientRect()
+      const at = view.room.doors[0].hit.position.clone().project(view.camera)
+      return { x: box.left + ((at.x + 1) / 2) * box.width, y: box.top + ((1 - at.y) / 2) * box.height }
+    })
+  for (const open of [true, false]) {
+    const at = await inPicture()
+    await page.mouse.click(at.x, at.y)
+    await expect(door).toBeChecked({ checked: open })
+  }
+
+  // The connection to Home Assistant opens over the window, and Escape closes it alone.
+  await flow(page).getByRole('button', { name: 'Home Assistant' }).click()
+  await expect(page.locator('.dialog.flow-ha')).toContainText('needs the desktop app')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.dialog.flow-ha')).toHaveCount(0)
+  await expect(flow(page)).toBeVisible()
   await door.check()
   await flow(page).getByRole('button', { name: 'Run', exact: true }).click()
   await expect(flow(page).locator('.flow-status')).toContainText(/Working|Settled/, { timeout: 60_000 })

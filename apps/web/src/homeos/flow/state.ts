@@ -75,6 +75,9 @@ export interface FlowState {
   fewer: number | null
 }
 
+/** The picture shown, while the window is open: for tests and probes (`opencalque.flow()`, `debug.ts`). */
+export const shownFlow: { view: import('./view').FlowView | null } = { view: null }
+
 const viewOf = ({ tariff: _, ...kept }: FlowPrefs): FlowViewOptions => ({ ...kept, playing: true, isolatedRoom: null })
 
 export const useFlow = create<FlowState>(() => ({ doc: null, read: '', room: '', planId: null, setup: null, devices: [], notes: [], error: null, result: null, kept: null, shown: 'current', frames: [], frame: 0, playback: null, openFoam: null, running: false, paused: false, unit: 'cfm', choice: 'custom', own: {}, entities: null, readAt: null, at: null, outdoorEntity: '', sensorZ: undefined, view: viewOf(usePrefs.getState().flow), fewer: null }))

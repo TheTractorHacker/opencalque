@@ -194,7 +194,7 @@ An extension in the warehouse is **data, not code**. It describes objects with s
 }
 ```
 
-Shapes are `path`, `ellipse`, `arc` and `text`; each can have `when` (a condition) and `repeat` (a count, with the index available as `i`). A `path` with a `radius` has its corners rounded, so a closed one stays one shape with a fill, like a cushion. Expressions support arithmetic, comparisons, `?:`, and `min max abs floor ceil round sqrt sin cos`. Text can embed values: `"{length / 1000} m"`. An `opening` makes the object cut walls like a door. The three bundled extensions are worked examples.
+Shapes are `path`, `ellipse`, `arc` and `text`; each can have `when` (a condition) and `repeat` (a count, with the index available as `i`). A `path` with a `radius` has its corners rounded, so a closed one stays one shape with a fill, like a cushion. A parameter that means something only with another is `under` it (`"under": "oscillate"`), and is set in under that one. Expressions support arithmetic, comparisons, `?:`, and `min max abs floor ceil round sqrt sin cos`. Text can embed values: `"{length / 1000} m"`. A sum used in many places (the cosine of a tilt) can be named once in the object's `let`, in order, each naming the ones before it: `"let": { "c": "cos(tilt)", "reach": "length * c" }`. Its shapes and solids then use the name as they use a parameter. An `opening` makes the object cut walls like a door. The three bundled extensions are worked examples.
 
 ## Writing an extension in code
 

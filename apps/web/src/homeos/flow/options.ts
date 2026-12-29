@@ -19,6 +19,8 @@ export interface FlowViewOptions {
   walls: 'auto' | 'clear' | 'solid'
   showFloor: boolean
   showCeiling: boolean
+  /** Whether the eye may go under the floor. */
+  below: boolean
   /** Device ids not drawn. */
   hidden: string[]
   isolatedRoom: string | null
@@ -46,6 +48,7 @@ export const DEFAULT_FLOW_PREFS: FlowPrefs = {
   walls: 'auto',
   showFloor: true,
   showCeiling: false,
+  below: false,
   hidden: [],
   rate: 1,
   quality: 'standard',

@@ -311,6 +311,23 @@ export interface ParametricKind {
    */
   mount?: Mount
   /**
+   * Makes the object a rack equipment is put in (`racks.ts`): how many units it has, its footprint
+   * (centred on its insertion point, its front towards +Y) and how high above its own foot unit 1 starts.
+   */
+  rack?(props: Record<string, any>): { units: number; width: number; depth: number; bottom: number }
+  /**
+   * Makes the object one that goes in a rack: the keys of its parameters saying the unit it starts
+   * at (0: not racked), how many units it takes, and how deep it is. Drawn centred on its insertion point.
+   */
+  racked?: { at: string; units: string; depth?: string }
+  /**
+   * A unit that goes through the wall it is fixed on (`mount`), or the window in it
+   * (`walls/through.ts`): how wide its body is, centred along its X, and from where to where it
+   * reaches along its own Y (from behind the face, negative, to in front of it). 3D cuts the wall
+   * and the window round it.
+   */
+  through?(props: Record<string, any>): { width: number; from: number; to: number }
+  /**
    * Made of a material as a wall is (a column), the object's `material`: what its plan draws closed
    * and leaves unfilled is its mass, cut by the plan, painted with the walls of that material as one
    * shape and in its look, white while it is not specified. Editors offer a Material for it as they

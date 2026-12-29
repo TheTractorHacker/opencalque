@@ -1,4 +1,5 @@
-import { sampleFieldInto, type FlowField, type FlowOpening, type FlowSetup } from '@opencalque/homeos/airflow'
+import { isIdle, sampleFieldInto, type FlowField, type FlowOpening, type FlowSetup } from '@opencalque/homeos/airflow'
+import { sweepReachMm, turned } from '@opencalque/homeos/fans'
 import type { ColourBy } from './colors'
 import { clearWay } from './layers/particleCpu'
 
@@ -17,7 +18,8 @@ export function fluidCells(field: FlowField): number[] {
 
 /** A point on the face of an opening, a little way into the room. */
 export function atOpening(o: FlowOpening, u: number, v: number, intoMm: number): P3 {
-  const n = o.normal
+  // Over its grille, whichever way its louvres send the air.
+  const n = o.louvres?.facing ?? o.normal
   // Across the opening and up it; on a floor or ceiling, along the plan's x and y.
   const flat = Math.hypot(n.x, n.y)
   const across = flat > 0.1 ? { x: -n.y / flat, y: n.x / flat, z: 0 } : { x: 1, y: 0, z: 0 }
@@ -59,20 +61,23 @@ function grid(count: number, wide: number, high: number): [number, number][] {
 export function seedsOf(setup: Pick<FlowSetup, 'openings' | 'fans' | 'heat'>, cellMm: number, quality: Quality = 'standard'): Seed[] {
   const detail = DETAIL[quality]
   const supplies = setup.openings.filter((o) => o.kind === 'supply' && o.flowM3s > 0)
-  const returns = setup.openings.filter((o) => o.kind === 'return')
+  const returns = setup.openings.filter((o) => o.kind === 'return' && !isIdle(setup, o))
   const face = (o: FlowOpening, count: number, way: 1 | -1) => grid(count, o.widthMm, o.heightMm).map(([u, v]): Seed => ({ at: atOpening(o, 0.08 + 0.84 * u, 0.08 + 0.84 * v, cellMm * 0.55), way }))
   const seeds = supplies.flatMap((o) => face(o, Math.max(8, Math.round(detail.supply / supplies.length)), 1))
   for (const fan of setup.fans) {
-    const d = fan.direction
-    const flat = Math.hypot(d.x, d.y)
-    const a = flat > 0.1 ? { x: -d.y / flat, y: d.x / flat, z: 0 } : { x: 1, y: 0, z: 0 }
-    const b = { x: d.y * a.z - d.z * a.y, y: d.z * a.x - d.x * a.z, z: d.x * a.y - d.y * a.x }
+    if (fan.off) continue
+    // A sweeping fan's lines start over its whole arc, out where its push is laid.
+    const out = fan.sweepDeg ? sweepReachMm(fan, cellMm) : cellMm * 0.6
     for (let i = 0; i < detail.fan; i++) {
-      // A sunflower's spread: even over the disc.
+      const d = fan.sweepDeg ? turned(fan.direction, ((i + 0.5) / detail.fan - 0.5) * fan.sweepDeg) : fan.direction
+      const flat = Math.hypot(d.x, d.y)
+      const a = flat > 0.1 ? { x: -d.y / flat, y: d.x / flat, z: 0 } : { x: 1, y: 0, z: 0 }
+      const b = { x: d.y * a.z - d.z * a.y, y: d.z * a.x - d.x * a.z, z: d.x * a.y - d.y * a.x }
+      // A sunflower's spread: even over the disc; a tower's slot by a grid's.
       const r = fan.radiusMm * 0.9 * Math.sqrt((i + 0.5) / detail.fan)
       const turn = i * 2.39996
-      const [u, v] = [Math.cos(turn) * r, Math.sin(turn) * r]
-      seeds.push({ at: { x: fan.centreMm.x + a.x * u + b.x * v + d.x * cellMm * 0.6, y: fan.centreMm.y + a.y * u + b.y * v + d.y * cellMm * 0.6, z: fan.centreMm.z + a.z * u + b.z * v + d.z * cellMm * 0.6 }, way: 1 })
+      const [u, v] = fan.tallMm ? [fan.radiusMm * 0.9 * Math.cos(turn), fan.tallMm * 0.9 * (((i * 0.618034) % 1) - 0.5)] : [Math.cos(turn) * r, Math.sin(turn) * r]
+      seeds.push({ at: { x: fan.centreMm.x + a.x * u + b.x * v + d.x * out, y: fan.centreMm.y + a.y * u + b.y * v + d.y * out, z: fan.centreMm.z + a.z * u + b.z * v + d.z * out }, way: 1 })
     }
   }
   for (const heat of setup.heat) {
@@ -100,7 +105,7 @@ export const SLOWEST = 0.1
 
 /** Whether a point is where an opening takes the air in (or gives it out). */
 function atFace(o: FlowOpening, x: number, y: number, z: number, cellMm: number): boolean {
-  const n = o.normal
+  const n = o.louvres?.facing ?? o.normal
   const [dx, dy, dz] = [x - o.centreMm.x, y - o.centreMm.y, z - o.centreMm.z]
   const off = dx * n.x + dy * n.y + dz * n.z
   if (off > cellMm * 0.6 || off < -cellMm) return false
@@ -113,7 +118,7 @@ function atFace(o: FlowOpening, x: number, y: number, z: number, cellMm: number)
  * leaves by an opening, comes to rest, or the line is `n` points long. A step that would end in a
  * wall slides along it.
  */
-export function trace(field: FlowField, seed: Seed, n: number, ends: FlowOpening[], stepMm = field.cellMm * 0.4): Trace {
+export function trace(field: FlowField, seed: Seed, n: number, ends: FlowOpening[], stepMm = field.cellMm * 0.4, walled: (x: number, y: number, z: number) => boolean = () => false): Trace {
   const out: Trace = { length: 0, points: new Float32Array(n * 3), speed: new Float32Array(n), temperature: new Float32Array(n), time: new Float32Array(n), alpha: new Float32Array(n) }
   const here = new Float64Array(4)
   const k = new Float64Array(4)
@@ -131,7 +136,9 @@ export function trace(field: FlowField, seed: Seed, n: number, ends: FlowOpening
   let arrived = false
   const inCells = (px: number, py: number, pz: number): [number, number, number] => [(px - field.originMm.x) / field.cellMm, (py - field.originMm.y) / field.cellMm, (pz - field.originMm.z) / field.cellMm]
   /** Whether a step from where the line is lies in air all the way. */
-  const open = (a: number, b: number, c: number) => clearWay(field, inCells(x, y, z), inCells(x + a, y + b, z + c))
+  // The walls as drawn, in metres from the field's corner, looked at half way and at the step's end.
+  const inWall = (px: number, py: number, pz: number) => walled((px - field.originMm.x) / 1000, (py - field.originMm.y) / 1000, (pz - field.originMm.z) / 1000)
+  const open = (a: number, b: number, c: number) => clearWay(field, inCells(x, y, z), inCells(x + a, y + b, z + c)) && !inWall(x + a / 2, y + b / 2, z + c / 2) && !inWall(x + a, y + b, z + c)
   const goal = ends.filter((o) => o.kind === (way === 1 ? 'return' : 'supply'))
   while (count < n && sampleFieldInto(field, x, y, z, here)) {
     const speed = Math.hypot(here[0], here[1], here[2])

@@ -62,7 +62,7 @@ const NOTES: Record<string, string> = Object.fromEntries(
 /** A note of a capacity verdict; one with figures of its own in it is left as written. */
 export const noteText = (note: string) => (NOTES[note] ? t(NOTES[note]) : note)
 
-export const PRESETS: Record<string, string> = { poor: msg('Uninsulated'), average: msg('Average insulation'), good: msg('Well insulated') }
+export const PRESETS: Record<string, string> = { poor: msg('Uninsulated'), below: msg('Slightly below average'), average: msg('Average insulation'), good: msg('Well insulated') }
 export const BASIS: Record<string, string> = { measured: msg('Measured'), entered: msg('Typed by you'), drawing: msg('From the drawing'), default: msg('Default assumption'), missing: msg('Missing') }
 export const VERDICTS: Record<string, string> = { meets: msg('Enough'), short: msg('Short'), unknown: msg('Cannot tell') }
 export const ESTIMATE_WORDS = msg('Simplified estimate, not CFD and not a code-compliant sizing calculation')

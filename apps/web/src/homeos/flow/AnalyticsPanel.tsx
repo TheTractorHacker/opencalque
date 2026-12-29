@@ -54,6 +54,7 @@ function useRows(setup: FlowSetup) {
     [t('Average air age'), (m) => (m.meanAgeS === null ? dash : m.agedPct < 99 ? t('{seconds} s, of {percent} % of the air', { seconds: number(m.meanAgeS, 0), percent: number(m.agedPct, 0) }) : `${number(m.meanAgeS, 0)} s`)],
     [t('Heat put in by supplies'), (m) => watts(m.supplyOutputW)],
     [t('Heat through surfaces'), (m) => watts(m.surfaceW)],
+    [t('Heat from leaking air'), (m) => watts(m.leakW)],
     [t('Heat of sources'), (m) => watts(m.heatSourcesW)],
   ]
   return { rows, scope, units }

@@ -48,7 +48,9 @@ import {
   resizePatch,
   rotate,
   moveAgainstWall,
+  rackUnderPoint,
   snapOpeningToWall,
+  windowPlaceAt,
   snapTo,
   stretchEdgePatch,
   stretchEdges,
@@ -85,7 +87,7 @@ import { formatLength, formatNumber } from '../../units'
 import { heldAxis, heldBySteps, heldNearest, lineEnd, outlineCorners, snap, squareFrom, type Target } from '../aim'
 import { edgeGripAt } from './edge'
 import { ALIGN_REACH, MOUNT_REACH, SNAP_REACH, TOUCH_REACH, type ElevationEdges, type GestureOf } from '../gesture'
-import { clearanceAt, cornerAt, dimensionEndAt, dimensionEndLine, endAt, faceAt, stretchEdgeAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, framingAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, slabUnder, throughMosaic, titleAt, viewEdgeAt, viewKnobAt, viewLineHandleAt } from '../picking'
+import { clearanceAt, cornerAt, dimensionEndAt, dimensionEndLine, endAt, faceAt, stretchEdgeAt, flipAt, looseEndAt, frameCornerAt, frameCursor, frameGripAt, framingAt, gripAt, gripBox, handleAt, inViewGripAt, inViewSplitAt, lineUp, pointedAt, slabUnder, throughMosaic, throughRack, titleAt, viewEdgeAt, viewKnobAt, viewLineHandleAt } from '../picking'
 import { clearancesOf } from '../clearances'
 import { drawing } from '../drawing'
 import { AXES, candidateKey, lineKey, refusalsOf, SETTLE, STILL, wallKey } from '../refusals'
@@ -292,7 +294,8 @@ export const selectDown: Press = (c, e, at, world) => {
     return
   }
   // A picture of a mosaic is the mosaic at the first click, itself at the second (`throughMosaic`).
-  const hit = throughMosaic(c, titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom))
+  // A device in a rack is taken by its rack (`throughRack`).
+  const hit = throughRack(c, throughMosaic(c, titleAt(c, at) ?? hitTest(c.scene, world, 5 / s.view.zoom)))
   // On the drawing there is no "in between", so Shift and Ctrl (or Cmd) both add to or take from the selection.
   const adding = e.shiftKey || e.ctrlKey || e.metaKey
   if (!hit) {
@@ -403,6 +406,19 @@ export const moveMove: Move<'move'> = (c, g, e, _at, world, out) => {
   }
   // A single door or window slides along walls instead of moving freely.
   const only = g.nodes.length === 1 ? g.nodes[0] : null
+  // A device that goes in racks, over one, goes where the pointer has it, lined up with nothing: it takes its place there (`rackFollowOps`).
+  if (only?.type === 'parametric' && !e.altKey && registry.parametric.get(only.kind)?.racked && rackUnderPoint(base, s.scope, { x: only.x + world.x - g.start.x, y: only.y + world.y - g.start.y }, registry)) {
+    refusalsOf(g).caught([], world, performance.now())
+    out.previewed = preview(carried(moveOps(base, only, sub(world, g.start))))
+    return
+  }
+  // A window unit dragged over a window is seated in it, whatever the grid's step.
+  const seated = only?.type === 'parametric' && !e.altKey ? windowPlaceAt(base, s.scope, registry, only, world, MOUNT_REACH / s.view.zoom) : null
+  if (only && seated) {
+    refusalsOf(g).caught([], world, performance.now())
+    out.previewed = preview(carried([{ op: 'update_node', id: only.id, patch: seated }]))
+    return
+  }
   const span = only && !e.altKey ? openingSpan(only, registry) : null
   if (only?.type === 'parametric' && span) {
     const target = { x: (span[0].x + span[1].x) / 2 + world.x - g.start.x, y: (span[0].y + span[1].y) / 2 + world.y - g.start.y }

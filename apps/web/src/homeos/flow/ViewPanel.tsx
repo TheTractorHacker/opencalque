@@ -169,6 +169,7 @@ export function ViewPanel({ setup, field }: { setup: FlowSetup; field: FlowField
         />
         <Check label={t('Floor')} checked={view.showFloor} onChange={(showFloor) => setView({ showFloor })} />
         <Check label={t('Ceiling')} checked={view.showCeiling} onChange={(showCeiling) => setView({ showCeiling })} />
+        <Check label={t('Look from underneath')} checked={view.below} onChange={(below) => setView({ below })} />
         {things.length > 0 && <h4>{t('Equipment in the picture')}</h4>}
         {things.map((thing) => (
           <Check key={thing.id} label={thing.name} checked={!view.hidden.includes(thing.id)} onChange={(shown) => setView({ hidden: shown ? view.hidden.filter((id) => id !== thing.id) : [...view.hidden, thing.id] })} />

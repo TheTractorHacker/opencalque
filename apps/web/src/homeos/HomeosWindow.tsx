@@ -10,7 +10,10 @@ import { HvacTab } from './HvacTab'
 import { SimulationTab } from './SimulationTab'
 import { useHomeos, type HomeosTab } from './state'
 
-const close = () => useWindows.setState({ homeosOpen: false })
+const close = () => {
+  useHomeos.setState({ assistantFirst: false })
+  useWindows.setState({ homeosOpen: false })
+}
 
 export function HomeosWindow() {
   const open = useWindows((s) => s.homeosOpen)
@@ -36,7 +39,7 @@ function Open() {
       <Tabs<HomeosTab>
         label={t('HomeOS planner')}
         value={tab}
-        onChange={(tab) => useHomeos.setState({ tab })}
+        onChange={(tab) => useHomeos.setState({ tab, assistantFirst: false })}
         options={[
           { value: 'cables', label: t('Cables') },
           { value: 'devices', label: t('Devices') },

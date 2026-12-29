@@ -2,7 +2,7 @@ import { runtime } from '@opencalque/homeos/analytics'
 import { childrenOf, leavesOf, levelsOn, pagesOf, type Document, type Registry } from '@opencalque/core'
 import { readFlowModel } from '@opencalque/homeos/airflow'
 import { scenarioFromDataset, scenarioFromStates, type FlowLive, type FlowLiveContext } from '@opencalque/homeos/flow-live'
-import { applyFlowScenario, flowScenarioOf, type FlowOverrideBasis } from '@opencalque/homeos/flow-scenario'
+import { applyFlowScenario, buildingOf, type FlowOverrideBasis } from '@opencalque/homeos/flow-scenario'
 import type { Basis, FlowDevice, FlowModel, FlowScenario, FlowSetup } from '@opencalque/homeos/flow-types'
 import type { Scenario } from '@opencalque/homeos/scenario'
 import { planNodeRefs, type Dataset, type Sample } from '@opencalque/homeos/telemetry'
@@ -56,7 +56,7 @@ function airOf(doc: Document, setup: FlowSetup, planId: string | null): Set<stri
 export interface Inputs extends Pick<FlowState, 'setup' | 'planId' | 'devices' | 'notes' | 'choice' | 'own' | 'entities' | 'at' | 'outdoorEntity'> {
   doc: Document
   dataset: Dataset | undefined
-  /** The HomeOS HVAC scenario open, for the insulation of the outer walls. */
+  /** The HomeOS HVAC scenario open, for insulation, air leakage and the outdoor temperature. */
   hvac: Scenario | undefined
 }
 
@@ -105,15 +105,17 @@ export function applyInputs(inputs: Inputs): Applied | null {
     merged[id] = { ...merged[id], ...change }
     for (const key of Object.keys(change)) delete basis[id]?.[key as keyof FlowOverrideBasis[string]]
   }
-  const wallU = hvac ? flowScenarioOf(hvac).wallU : undefined
+  // The building, and the outdoor temperature where none is said here, are the HVAC scenario's.
+  const outdoorC = own.outdoorC ?? read?.outdoorC ?? hvac?.outdoor?.tempC
+  const building = { ...buildingOf(hvac), ...(hvac?.flow?.wallU !== undefined ? { wallU: hvac.flow.wallU } : {}) }
   const flow: FlowScenario = {
     preset: choice === 'history' ? 'live' : choice,
     ...(own.season ? { season: own.season } : {}),
     devices: merged,
     doors: { ...read?.doors, ...own.doors },
     ...((own.indoorC ?? read?.indoorC) !== undefined ? { indoorC: own.indoorC ?? read?.indoorC } : {}),
-    ...((own.outdoorC ?? read?.outdoorC) !== undefined ? { outdoorC: own.outdoorC ?? read?.outdoorC } : {}),
-    ...(wallU !== undefined ? { wallU } : {}),
+    ...(outdoorC !== undefined ? { outdoorC } : {}),
+    ...building,
     ...(read?.at !== undefined ? { at: read.at } : {}),
   }
   const model = applyFlowScenario({ setup, devices: [...devices, ...handMade(setup, devices)], notes }, flow, basis)
@@ -151,8 +153,8 @@ export const basisKind = (basis: Basis) => (basis === 'drawing' || basis === 'co
 /** The elements of a setup by the thing they stand for, for hiding them. */
 export function thingsOf(setup: FlowSetup): { id: string; name: string }[] {
   const found = new Map<string, string>()
-  for (const item of [...setup.openings, ...setup.fans, ...setup.heat]) {
-    const id = item.deviceId ?? item.id.replace(/:return$/, '')
+  for (const item of [...setup.openings, ...setup.fans, ...setup.heat, ...(setup.bodies ?? [])]) {
+    const id = ('deviceId' in item && item.deviceId) || item.id.replace(/:return$/, '')
     if (!found.has(id)) found.set(id, item.name)
   }
   return [...found].map(([id, name]) => ({ id, name }))

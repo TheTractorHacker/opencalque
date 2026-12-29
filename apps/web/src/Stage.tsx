@@ -1,5 +1,5 @@
 import { InstanceBar } from './InstanceBar'
-import { Component, Fragment, useEffect, useRef, useState, type RefObject } from 'react'
+import { Component, Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { ROOF_KIND, rootOf, type Document } from '@opencalque/core'
 import {
   ChevronDown,
@@ -10,6 +10,7 @@ import {
   House,
   LibraryBig,
   Redo2,
+  Server,
   FlipHorizontal2,
   FlipVertical2,
   StickyNote,
@@ -30,18 +31,20 @@ import {
   AlignVerticalSpaceAround,
 } from 'lucide-react'
 import { canFlipSide, show3d, shows3d } from './actions'
+import { keepInView } from './actions/view'
 import { buttonOfMode, PLACE_MODES, pickButton, placeModeOf, type ModeButton, type PlaceMode } from './placeModes'
 import { CanvasView } from './canvas/CanvasView'
 import { AssistantLayer } from './canvas/AssistantLayer'
 import { executeById, formatKey, useShortcutLabel } from './commands'
 import { msg, t } from './i18n'
 import { QuickBar } from './QuickBar'
+import { EquipmentPalette } from './EquipmentPalette'
 import type { ScopeStep } from './scopePath'
 import { registry, useExtensions } from './extensions'
 import { leaveTo, returnTo, trailAhead } from './navigation'
 import { redo, selectionHere, setTool, undo, useStore } from './store'
 import { hintsFor, type Hint, type Tool } from './tools'
-import { buttonOf, ICONS, isPlacer, isTool, itemOf, modeFor, SEPARATOR, shownTool, tidyToolbar, type ButtonTool } from './toolbar'
+import { buttonOf, ICONS, isPlacer, isTool, itemOf, modeFor, OTHERS, SEPARATOR, shownTool, tidyToolbar, type ButtonTool } from './toolbar'
 import { TextEditor } from './TextEditor'
 import { ViewFrames } from './perspective/ViewFrames'
 import { Stage3D } from './perspective/Stage3D'
@@ -377,6 +380,7 @@ function Hints() {
   const measured = useStore((s) => s.calibration !== null)
   const opening = useStore((s) => s.placing?.type === 'parametric' && Boolean(registry.parametric.get(s.placing.kind)?.opening))
   const mounted = useStore((s) => s.placing?.type === 'parametric' && Boolean(registry.parametric.get(s.placing.kind)?.mount))
+  const through = useStore((s) => s.placing?.type === 'parametric' && Boolean(registry.parametric.get(s.placing.kind)?.through))
   const view = useStore((s) => (s.placing?.type === 'elevation' ? (s.placing.sided ? 'section' : 'elevation') : s.placing?.type === 'views' ? 'views' : null))
   // Whether Shift+Space would flip something: the wall tool drawing by a face, a door being placed.
   const flips = useStore((s) => (s.tool === 'wall' || s.tool === 'railing' ? s.wallJustify !== 'center' : canFlipSide()))
@@ -438,7 +442,7 @@ function Hints() {
   else if (dragging) hints = walls ? [['', t('Joined walls stretch to stay joined')], ['↑ ←', t('holds it upright or level')], ['Alt', t('moves it alone, off the grid')]] : [['Shift', t('keeps an end on its own line, or level, upright or at 45° with its other end')], ['↑ ←', t('holds it upright or level')], ['Alt', t('ignores the grid and snapping')]]
   // A roof fits itself over the building under the pointer (#94).
   else if (roofing) hints = [['', t('In a building or on its walls: the roof fits over them')], ['Alt', t('placed as it is')]]
-  else hints = hintsFor(tool, step, opening, selected, flips, mounted, view, dimensionsInLine, curvedDivider, pulledCurve)
+  else hints = hintsFor(tool, step, opening, selected, flips, mounted, view, dimensionsInLine, curvedDivider, pulledCurve, through)
   // Ortho stays on from one session to the next, and Alt does not let it go: while it holds what
   // is drawn or dragged, it is said, after the next thing to do, with the key that turns it off.
   if (ortho && !typing && (dragging ? !face : step > 0 && HELD_BY_ORTHO.includes(tool))) {
@@ -469,6 +473,7 @@ function Toolbar() {
   const recent = useStore((s) => s.recentTools)
   const entries = tidyToolbar(usePrefs((p) => p.toolbar))
   const shownBar = usePrefs((p) => p.showToolbar)
+  const equipment = usePrefs((p) => p.showEquipment)
   const bar = useRef<HTMLDivElement>(null)
   // The bars that float above it (the quick bar) sit on its height, as it grows when its tools wrap:
   // the height the toolbar took, kept while it is put away, for the quick bar of a tool in use.
@@ -505,6 +510,14 @@ function Toolbar() {
         return (
           <CommandButton key={key} command="warehouse.components" title={t('Object library: stairs, furniture and every other object')} onClick={() => executeById('warehouse.components')}>
             <LibraryBig size={18} />
+          </CommandButton>
+        )
+      // Named on its button: it is what a home is equipped from, and an icon alone was not found.
+      case 'equipment':
+        return (
+          <CommandButton key={key} command="view.equipment" title={t(OTHERS.equipment.title)} active={equipment} onClick={() => executeById('view.equipment')}>
+            <Server size={18} />
+            <span className="tool-label">{t('Equipment')}</span>
           </CommandButton>
         )
       case 'arrange':
@@ -762,6 +775,22 @@ class BarMorph extends Component<{ in3d: boolean; stage: RefObject<HTMLElement |
   }
 }
 
+/**
+ * The equipment palette takes a column beside the drawing rather than lying over it. As it opens or
+ * closes, the middle of what was seen stays in the middle, and it is seen smaller where the drawing
+ * would otherwise be cut off by the column.
+ */
+function useRoomForPalette(stage: RefObject<HTMLElement | null>, docked: boolean): void {
+  const was = useRef(docked)
+  useLayoutEffect(() => {
+    if (was.current === docked) return
+    was.current = docked
+    const canvas = stage.current?.querySelector<HTMLCanvasElement>('canvas.canvas')
+    const { viewport } = useStore.getState()
+    if (canvas && viewport.width > 0 && canvas.clientWidth > 0) keepInView(viewport, { width: canvas.clientWidth, height: canvas.clientHeight })
+  }, [docked, stage])
+}
+
 export function Stage() {
   const in3d = useStore(shows3d)
   const stage = useRef<HTMLElement>(null)
@@ -775,7 +804,11 @@ export function Stage() {
   useEffect(() => {
     if (tool !== 'select' && useStore.getState().stage3d) show3d(false)
   }, [tool])
+  const docked = usePrefs((p) => p.showEquipment) && !in3d
+  useRoomForPalette(stage, docked)
   return (
+    <div className="stage-frame">
+    {docked && <EquipmentPalette />}
     <main ref={stage} className={`stage${in3d ? ' in-3d' : ''}`}>
       <CanvasView />
       {!in3d && <AssistantLayer />}
@@ -797,6 +830,7 @@ export function Stage() {
           <ClearanceEditor />
           <QuickBar />
           <Toolbar />
+          {!docked && <EquipmentPalette />}
         </>
       )}
       <div className="stage-corner">
@@ -805,5 +839,6 @@ export function Stage() {
       </div>
       <BarMorph in3d={in3d} stage={stage} />
     </main>
+    </div>
   )
 }

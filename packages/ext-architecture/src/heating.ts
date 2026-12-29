@@ -217,25 +217,57 @@ export const airConditioner: ParametricKind = {
       line([pt(w / 2 - head / 2, d + AIRFLOW - head), pt(w / 2, d + AIRFLOW), pt(w / 2 + head / 2, d + AIRFLOW - head)], THIN),
     ]
   },
-  // Seen from in front, Y up from its underside: its casing, and the flap along its lower part.
+  // Seen from in front, Y up from its underside: its casing with the intake slots at its top, the
+  // seam of its front panel, its display, and along its lower part the outlet with its vanes.
   front: (props) => {
     const { w, h, flap } = splitSizes(props)
     const r = Math.min(30, h / 6, w / 6)
-    return [roundBox(0, -h, w, 0, r), line([pt(0, -flap), pt(w, -flap)], THIN), rect(w * 0.05, -flap * 0.7, w * 0.95, -flap * 0.25, THIN)]
+    return [
+      roundBox(0, -h, w, 0, r),
+      ...[0.93, 0.88, 0.83].map((at) => line([pt(w * 0.07, -h * at), pt(w * 0.93, -h * at)], THIN)),
+      line([pt(0, -h * 0.75), pt(w, -h * 0.75)], THIN),
+      rect(w * 0.7, -h * 0.44, w * 0.84, -h * 0.34, THIN),
+      line([pt(0, -flap), pt(w, -flap)], THIN),
+      rect(w * 0.05, -flap * 0.8, w * 0.95, -flap * 0.2, THIN),
+      ...[1, 2, 3, 4, 5, 6, 7].map((i) => line([pt(w * (0.05 + i * 0.1125), -flap * 0.8), pt(w * (0.05 + i * 0.1125), -flap * 0.2)], THIN)),
+    ]
   },
   // From the side, X out from the wall: its back flat on the wall, its front rounded down to the flap.
   side: (props) => {
     const { d, h, flap } = splitSizes(props)
-    return [roundBox(0, -h, d, 0, [0, Math.min(40, d / 4, h / 4), Math.min(h / 3, d / 2), 0]), line([pt(d * 0.45, -flap * 0.8), pt(d * 0.7, -flap * 0.2)], THIN)]
+    return [
+      roundBox(0, -h, d, 0, [0, Math.min(40, d / 4, h / 4), Math.min(h / 3, d / 2), 0]),
+      line([pt(d * 0.12, -h * 0.93), pt(d * 0.72, -h * 0.93)], THIN),
+      line([pt(d * 0.82, -h * 0.75), pt(d, -h * 0.75)], THIN),
+      line([pt(d * 0.45, -flap * 0.8), pt(d * 0.7, -flap * 0.2)], THIN),
+    ]
   },
   solids: (props) => {
     const { w, d, h, flap, r } = splitSizes(props)
     const back = d * 0.8
+    const skin = Math.min(3, d / 40)
+    const face = d - skin
+    // The intake grille let into its top, between these depths.
+    const [near, far, deep] = [d * 0.12, d * 0.72, Math.min(9, h / 20)]
+    const under = h - deep
+    const slat = (far - near) / 11
+    // The flap, open: from the top of the slot down and out into the room.
+    const [high, low, thick] = [flap * 0.75, flap * 0.05, Math.min(4, flap / 8)]
     return [
-      { outline: roundCorners(box(0, 0, w, d), [0, 0, r, r]), bottom: flap, top: h },
+      { outline: roundCorners(box(0, 0, w, face), [0, 0, r, r]), bottom: flap, top: under },
+      { outline: box(0, 0, w, near), bottom: under, top: h },
+      { outline: roundCorners(box(0, far, w, face), [0, 0, r, r]), bottom: under, top: h },
+      { outline: box(0, near, w * 0.05, far), bottom: under, top: h },
+      { outline: box(w * 0.95, near, w, far), bottom: under, top: h },
+      { outline: box(w * 0.05, near, w * 0.95, far), bottom: under, top: under + 3, finish: 'dark' },
+      ...[1, 3, 5, 7, 9].map((i): KindSolid => ({ outline: box(w * 0.05, near + i * slat, w * 0.95, near + (i + 1) * slat), bottom: under + 3, top: h })),
+      // Its display.
+      { outline: box(w * 0.7, face, w * 0.84, d), bottom: h * 0.34, top: h * 0.44, finish: 'dark' },
       // Its lower part, set back under the casing, the slot the air comes out of dark along its front.
       { outline: box(0, 0, w, back), bottom: 0, top: flap },
-      { outline: box(w * 0.05, back, w * 0.95, back + 2), bottom: flap * 0.25, top: flap * 0.85, finish: 'dark' },
+      { outline: box(w * 0.05, back, w * 0.95, back + 2), bottom: flap * 0.2, top: flap, finish: 'dark' },
+      ...[1, 2, 3, 4, 5, 6, 7].map((i): KindSolid => ({ outline: box(w * (0.05 + i * 0.1125) - 2, back + 2, w * (0.05 + i * 0.1125) + 2, back + Math.min(14, d * 0.08)), bottom: flap * 0.3, top: flap * 0.9, finish: 'metal' })),
+      { outline: box(w * 0.05, back + 2, w * 0.95, d), bottom: low, top: high + thick, bottoms: [high, high, low, low], tops: [high + thick, high + thick, low + thick, low + thick] },
     ]
   },
 }
@@ -289,6 +321,32 @@ export const heatPump: ParametricKind = {
     const d = atLeast(1, depth)
     const h = Math.max(FEET + 1, height)
     return [rect(d * 0.1, 0, d * 0.9, -FEET), rect(0, -FEET, d, -h)]
+  },
+  solids: ({ width, depth, height }) => {
+    const w = atLeast(1, width)
+    const d = atLeast(1, depth)
+    const h = Math.max(FEET + 1, atLeast(1, height))
+    const body = h - FEET
+    const r = Math.max(10, Math.min(body / 2 - 40, w * 0.3))
+    const [x, z] = [w * 0.38, FEET + body / 2]
+    const face = d - Math.min(10, d / 20)
+    // The fan's opening, round in slices, and the bars of its guard across it.
+    const fan = Array.from({ length: 10 }, (_, i): KindSolid => {
+      const half = r * Math.sqrt(1 - (-1 + (2 * i + 1) / 10) ** 2)
+      return { outline: box(x - half, face, x + half, face + 3), bottom: z - r + (i * r) / 5, top: z - r + ((i + 1) * r) / 5, finish: 'dark' }
+    })
+    const bars = [-0.6, -0.3, 0, 0.3, 0.6].map((at): KindSolid => {
+      const half = r * Math.sqrt(1 - at * at)
+      return { outline: box(x - half, face + 3, x + half, d), bottom: z + at * r - 3, top: z + at * r + 3, finish: 'metal' }
+    })
+    const slabs: KindSolid[] = [
+      { outline: box(w * 0.08, d * 0.1, w * 0.18, d * 0.9), bottom: 0, top: FEET, finish: 'dark' },
+      { outline: box(w * 0.82, d * 0.1, w * 0.92, d * 0.9), bottom: 0, top: FEET, finish: 'dark' },
+      { outline: box(0, 0, w, face), bottom: FEET, top: h },
+      ...fan,
+      ...bars,
+    ]
+    return slabs.filter((slab) => slab.top > slab.bottom)
   },
 }
 

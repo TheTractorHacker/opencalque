@@ -38,6 +38,10 @@ export interface Prefs {
   showGrid: boolean
   /** The floating toolbar at the foot of the drawing: put away, its arrow stays and brings it back. */
   showToolbar: boolean
+  /** The equipment palette at the side of the drawing (`EquipmentPalette.tsx`). */
+  showEquipment: boolean
+  /** The things taken from it last, the latest first. */
+  recentEquipment: string[]
   snapToGrid: boolean
   snapToObjects: boolean
   /** The kinds of object snap switched off (View › Snapping): the others are offered while snapping to objects is on. */
@@ -210,6 +214,8 @@ const DEFAULTS: Prefs = {
   showWelcome: true,
   showGrid: true,
   showToolbar: true,
+  showEquipment: false,
+  recentEquipment: [],
   snapToGrid: true,
   snapToObjects: true,
   snapsOff: [],

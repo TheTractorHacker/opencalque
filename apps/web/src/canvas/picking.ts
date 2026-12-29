@@ -1,4 +1,4 @@
-import { boundsContainPoint, pointInPolygon, framedInCell, laidOutAmong, pictureExtent, type ElevationItem, type ElevationSide, add, alignables, boundsContain, boundsFrame, dist, distToSegment, norm, perp, scale, endLineShown, heldItems, hitTest, isLocked, wallEndsAt, sceneBounds, stretchEdges, sub, wallEdgeLines, wallEndsOf, type Alignable, type StretchEdge, type Bounds, type Document, type Node, type NodeOf, type ResizeFrame, type SceneItem, type Vec2 } from '@opencalque/core'
+import { boundsContainPoint, pointInPolygon, framedInCell, laidOutAmong, pictureExtent, rackAt, rackContents, rackSlot, type ElevationItem, type ElevationSide, add, alignables, boundsContain, boundsFrame, dist, distToSegment, norm, perp, scale, endLineShown, heldItems, hitTest, isLocked, wallEndsAt, sceneBounds, stretchEdges, sub, wallEdgeLines, wallEndsOf, type Alignable, type StretchEdge, type Bounds, type Document, type Node, type NodeOf, type ResizeFrame, type SceneItem, type Vec2 } from '@opencalque/core'
 import { registry } from '../extensions'
 import { usePrefs } from '../prefs'
 import { toWorld, visibleArea } from '../view'
@@ -55,13 +55,26 @@ export function throughMosaic(c: Canvas, item: SceneItem | null): SceneItem | nu
 }
 
 /**
+ * What a click on a device in a rack takes: its rack, on the plan where it fills it, unless the
+ * device is selected already (from the rack's front view in Properties).
+ */
+export function throughRack(c: Canvas, item: SceneItem | null): SceneItem | null {
+  const node = item?.node
+  if (!item || node?.type !== 'parametric') return item
+  const { doc, selection } = get()
+  if (selection.includes(node.id) || !(rackSlot(node, registry)?.u ?? 0)) return item
+  const rack = rackAt(doc, node, registry)
+  return (rack && c.scene.find((other) => other.id === rack.id)) || item
+}
+
+/**
  * What a point of the canvas is on: what a click there picks up (`item`, an item of the scene),
  * and the thing itself, however deeply it is grouped (`thing`), which a double-click goes to.
  * They differ only on a group.
  */
 export function pointedAt(c: Canvas, at: Vec2, world: Vec2): { item: SceneItem; thing: SceneItem } | null {
   const { view, doc } = get()
-  const item = throughMosaic(c, titleAt(c, at) ?? hitTest(c.scene, world, 5 / view.zoom))
+  const item = throughRack(c, throughMosaic(c, titleAt(c, at) ?? hitTest(c.scene, world, 5 / view.zoom)))
   if (item?.node.type !== 'group') return item && { item, thing: item }
   return { item, thing: hitTest(heldIn(doc, item.id), world, 5 / view.zoom) ?? item }
 }
@@ -220,7 +233,10 @@ export function lineUp(c: Canvas, nodes: Node[]): { moving: Alignable | null; ot
   const seen = visibleArea(view, viewport)
   const inSight = (box: Bounds) => !seen || (box.maxX >= seen.minX && box.minX <= seen.maxX && box.maxY >= seen.minY && box.minY <= seen.maxY)
   const ids = new Set(nodes.map((n) => n.id))
-  const lined = alignables(c.snappable, base ?? doc, registry, ids, inSight)
+  const found = alignables(c.snappable, base ?? doc, registry, ids, inSight)
+  // What is racked in a rack that moves goes with it: it is nothing for the rack to line up with.
+  const aboard = new Set(nodes.flatMap((n) => (n.type === 'parametric' && registry.parametric.get(n.kind)?.rack ? rackContents(base ?? doc, n, registry).map((held) => held.node.id) : [])))
+  const lined = aboard.size > 0 ? { moving: found.moving, others: found.others.filter((other) => !aboard.has(other.id!)) } : found
   if (!lined.moving || usePrefs.getState().alignAcrossSheets) return lined
   const sheets = c.snappable.filter((item): item is SceneItem & { bounds: Bounds } => item.node.type === 'paper' && !!item.bounds && !ids.has(item.id))
   /** The sheet something lies wholly on, the one on top where they overlap, as what moves with a sheet is found; a sheet is not on itself. */

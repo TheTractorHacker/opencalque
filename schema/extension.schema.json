@@ -97,6 +97,10 @@
                     "type": "string"
                   }
                 },
+                "under": {
+                  "description": "The key of the parameter it says more about, one it means something only with some values of (an angle of swing under whether it swings): Properties sets it in under that one.",
+                  "type": "string"
+                },
                 "instance": {
                   "description": "Says which one an object is, not what model it is (an asset number, a serial number, a network address): objects that differ only in it are one model, and it is never part of a model's name in the Components panel or a table of quantities. It is still saved in the drawing.",
                   "type": "boolean"
@@ -118,6 +122,22 @@
                 "default"
               ],
               "additionalProperties": false
+            }
+          },
+          "let": {
+            "description": "Values worked out once from the parameters, in the order given, which every expression of the object (its shapes, solids, \"height\") may then name, as it names a parameter: a sum used in many places (the cosine of a tilt) is written and worked out once. Each may name the ones before it.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "pattern": "^[A-Za-z_]\\w*$"
+            },
+            "additionalProperties": {
+              "description": "A number, or an expression over the parameters such as \"width / 2\".",
+              "type": [
+                "number",
+                "string",
+                "boolean"
+              ]
             }
           },
           "opening": {
@@ -154,6 +174,107 @@
               "string",
               "boolean"
             ]
+          },
+          "rack": {
+            "description": "Makes the object an equipment rack: its number of units, its footprint (centred on the insertion point, its front towards +Y) and how high unit 1 starts above its foot, in mm.",
+            "type": "object",
+            "properties": {
+              "units": {
+                "description": "A number, or an expression over the parameters such as \"width / 2\".",
+                "type": [
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              },
+              "width": {
+                "description": "A number, or an expression over the parameters such as \"width / 2\".",
+                "type": [
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              },
+              "depth": {
+                "description": "A number, or an expression over the parameters such as \"width / 2\".",
+                "type": [
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              },
+              "bottom": {
+                "description": "A number, or an expression over the parameters such as \"width / 2\".",
+                "type": [
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "units",
+              "width",
+              "depth",
+              "bottom"
+            ],
+            "additionalProperties": false
+          },
+          "racked": {
+            "description": "Makes the object go in a rack: the keys of the parameters that are the unit it starts at (1 the lowest, 0 not racked), how many units it takes, and its depth. Its middle in a rack's footprint, it is in that rack; its height above the floor then follows its unit.",
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "units": {
+                "type": "string"
+              },
+              "depth": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "at",
+              "units"
+            ],
+            "additionalProperties": false
+          },
+          "through": {
+            "description": "For what is mounted on a wall and goes through it or through its window (a window air conditioner): its width, and from where (behind the face, negative) to where it reaches along its own Y. It then sits on the sill of a window it is put in front of.",
+            "type": "object",
+            "properties": {
+              "width": {
+                "description": "A number, or an expression over the parameters such as \"width / 2\".",
+                "type": [
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              },
+              "from": {
+                "description": "A number, or an expression over the parameters such as \"width / 2\".",
+                "type": [
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              },
+              "to": {
+                "description": "A number, or an expression over the parameters such as \"width / 2\".",
+                "type": [
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              }
+            },
+            "required": [
+              "width",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
           },
           "sill": {
             "description": "For an opening: the key of the length parameter that is how high above the floor it starts, as a window's sill. An elevation moves it up and down by it.",
@@ -2135,6 +2256,32 @@
                         "items": false,
                         "minItems": 2,
                         "maxItems": 2
+                      }
+                    },
+                    "bottoms": {
+                      "description": "Its underside sloping (a tilted louvre blade): how high it is over each point of \"path\" (without \"radius\"), in one plane. Given, with \"tops\", in place of what \"bottom\" and \"top\" say.",
+                      "minItems": 3,
+                      "type": "array",
+                      "items": {
+                        "description": "A number, or an expression over the parameters such as \"width / 2\".",
+                        "type": [
+                          "number",
+                          "string",
+                          "boolean"
+                        ]
+                      }
+                    },
+                    "tops": {
+                      "description": "Its top sloping, as \"bottoms\".",
+                      "minItems": 3,
+                      "type": "array",
+                      "items": {
+                        "description": "A number, or an expression over the parameters such as \"width / 2\".",
+                        "type": [
+                          "number",
+                          "string",
+                          "boolean"
+                        ]
                       }
                     }
                   },

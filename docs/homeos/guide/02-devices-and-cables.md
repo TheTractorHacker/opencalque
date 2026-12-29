@@ -6,9 +6,9 @@ drawing that is safer to hand to someone else.
 
 All names, addresses and serial numbers in the pictures are made up.
 
-## The 50 technology symbols
+## The 54 technology symbols
 
-![The 50 technology symbols, grouped as Cabling, Networking, Surveillance, Smart home, Sensors, Access and alarm, Power and HVAC](images/tech/symbol-gallery.png)
+![The 54 technology symbols, grouped as Cabling, Networking, Surveillance, Smart home, Sensors, Access and alarm, Power and HVAC](images/tech/symbol-gallery.png)
 
 Cameras also show a dashed viewing cone on the plan (left out of the picture above).
 

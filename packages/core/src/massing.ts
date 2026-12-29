@@ -10,9 +10,10 @@ import { ROOF_KIND } from './roofs'
 import { floorCuts, slabCuts, stairwellOf } from './stairwells'
 import { courseOf, isRailing, railingStyle } from './walls/course'
 import { glassAcross, glassHeights, postsHeights, RAILING_BAR, RAILING_POST, railingBarSpots, railingCornerPost, railingPostSpots, railingPostSquare } from './walls/railing'
-import { heightAboveFloor, heightInPlace, mountOf, propsInPlace, slabArrivedAt } from './walls/mount'
+import { heightAboveFloor, heightInPlace, mountedOn, mountOf, propsInPlace, slabArrivedAt } from './walls/mount'
 import { hostWall, openingSpan, wallOpenings } from './walls/openings'
 import { readWallAndNear, wallBandPolygons, wallParts } from './walls/outline'
+import { windowOfUnit } from './walls/through'
 import { current, wallsIn } from './walls/spatial'
 import { derivedFor, query } from './derive'
 import { span } from './perf'
@@ -197,7 +198,8 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
       // What goes up to the ceiling is made to, and what hangs from it hung there, a copy of what is kept.
       if (HUNG in solid) {
         const { [HUNG]: _, ...rest } = solid as Solid & { [HUNG]?: true }
-        solids.push({ ...rest, bottom: ceiling + solid.bottom, top: ceiling + solid.top })
+        const up = (heights: number[] | undefined) => heights?.map((z) => ceiling + z)
+        solids.push({ ...rest, bottom: ceiling + solid.bottom, top: ceiling + solid.top, ...(solid.bottoms ? { bottoms: up(solid.bottoms) } : {}), ...(solid.tops ? { tops: up(solid.tops) } : {}) })
       } else if (!(TO_CEILING in solid)) solids.push(solid)
       else {
         const { [TO_CEILING]: _, ...rest } = solid as Solid & { [TO_CEILING]?: true }
@@ -286,7 +288,66 @@ export function massing(doc: Document, pageId: string, registry: Registry, also:
       else for (const part of ceilingUnderRoofs({ outline: piece.outline, holes: kept }, faces, height, lowered, SLAB, roofOpen, roofLined)) solids.push({ node, role: 'ceiling', ...part })
     }
   }
-  return solids
+  return cutThrough(doc, pageId, registry, solids, seen)
+}
+
+/**
+ * The walls and windows cut round the units that go through them (`ParametricKind.through`): over
+ * the unit's height, what lies where its body does is taken out; under and over it, they stand.
+ */
+function cutThrough(doc: Document, pageId: string, registry: Registry, solids: Solid[], seen: (node: Node) => boolean): Solid[] {
+  let out = solids
+  for (const unit of leavesOf(doc, pageId)) {
+    if (unit.type !== 'parametric' || !seen(unit)) continue
+    const through = registry.parametric.get(unit.kind)?.through
+    const heights = through && mountedOn(doc, unit, registry) && objectHeights(doc, unit, registry)
+    if (!through || !heights) continue
+    const { width, from, to } = through(registry.resolveProps(registry.parametric.get(unit.kind)!, unit.props))
+    if (!(width > 0 && to > from)) continue
+    const ring = [[-width / 2, from], [width / 2, from], [width / 2, to], [-width / 2, to]].map(([x, y]) => applyTransform({ x, y }, unit))
+    const [low, high] = heights
+    const sash = openSash(doc, unit, registry, width, low, high)
+    out = out.flatMap((solid) => {
+      const node = doc.nodes[solid.node]
+      const cuttable = solid.role === 'wall' || solid.role === 'glass' || (node?.type === 'parametric' && !!openingSpan(node, registry))
+      if (!cuttable || solid.bottoms || solid.tops || solid.top <= low || solid.bottom >= high) return [solid]
+      const middle = { ...solid, bottom: Math.max(solid.bottom, low), top: Math.min(solid.top, high) }
+      // Its own window is open as wide as it is between its jambs, its sash raised: only the panels fill it.
+      const pieces = holed(middle, [sash && solid.node === sash.window ? sash.clear : ring])
+      if (pieces.length === 1 && pieces[0] === middle) return [solid]
+      return [...(solid.bottom < low ? [{ ...solid, top: low }] : []), ...pieces, ...(solid.top > high ? [{ ...solid, bottom: high }] : [])]
+    })
+    if (sash) out = [...out, ...sash.fill]
+  }
+  return out
+}
+
+/** The window's frame kept at each jamb, and the sizes of what closes it round a unit, in mm (a drawing's proportions). */
+const [JAMB, PANEL, RAIL] = [50, 20, 45]
+
+/**
+ * How a window with a unit in it is closed: its sash raised to the unit's top, a rail along the
+ * sash's foot, and a panel either side of the unit. `clear` is what is taken out of the window.
+ */
+function openSash(doc: Document, unit: NodeOf<'parametric'>, registry: Registry, width: number, low: number, high: number): { window: string; clear: Vec2[]; fill: Solid[] } | null {
+  const held = windowOfUnit(doc, unit, registry)
+  const span = held && openingSpan(held.window, registry)
+  if (!held || !span) return null
+  const [a, b] = span.map((p) => inverseTransform(p, unit))
+  const [left, right] = [Math.min(a.x, b.x) + JAMB, Math.max(a.x, b.x) - JAMB]
+  if (!(right > left)) return null
+  const middle = (a.y + b.y) / 2
+  const box = (x0: number, x1: number, y0: number, y1: number) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => applyTransform({ x, y }, unit))
+  const top = Math.min(high, held.sill + held.height - JAMB)
+  const panels = [[left, -width / 2], [width / 2, right]].filter(([x0, x1]) => x1 - x0 > 1)
+  return {
+    window: held.window.id,
+    clear: box(left, right, middle - 1000, middle + 1000),
+    fill: [
+      ...panels.map(([x0, x1]): Solid => ({ node: unit.id, role: 'object', outline: box(x0, x1, middle - PANEL / 2, middle + PANEL / 2), bottom: low, top })),
+      ...(top + RAIL < held.sill + held.height ? [{ node: unit.id, role: 'object', outline: box(left, right, middle - PANEL, middle + PANEL), bottom: top, top: top + RAIL, finish: 'metal' } satisfies Solid] : []),
+    ],
+  }
 }
 
 /**

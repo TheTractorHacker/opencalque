@@ -397,6 +397,18 @@ describe('the room of a drawing', () => {
   const registry = standardRegistry()
   const shape: [number, number][] = [[0, 0], [5200, 0], [5200, 4200], [0, 4200]]
 
+  it('gives off the condenser heat of a unit against a wall over it, where there is air to take it', () => {
+    for (const [kind, y, props] of [['tech.windowac', 275, {}], ['tech.portableac', 305, { exhaust: 'Into the room' }]] as const) {
+      const doc = applyOps(createDocument(), [...walls(shape), thing('ac', kind, 2600, y, props)])
+      const made = flowSetupFromDocument(doc, 'page_1', { x: 2600, y: 2100 }, registry)
+      if (!made.ok) throw new Error(made.error)
+      const condenser = made.setup.heat.find((h) => h.id === 'ac:condenser')!
+      expect(condenser.centreMm.y).toBeGreaterThan(100)
+      expect(condenser.centreMm.z).toBeGreaterThan(1000)
+      expect(made.notes.join()).toContain('there is no room behind it')
+    }
+  })
+
   it('makes openings, a fan and heat of what stands in it, and says what it assumed', () => {
     const doc = applyOps(createDocument(), [
       ...walls(shape),
@@ -411,7 +423,7 @@ describe('the room of a drawing', () => {
     if (!made.ok) throw new Error(made.error)
     const { setup, notes } = made
     expect(validateFlowSetup(setup)).toEqual([])
-    expect(setup.openings.map((o) => o.id)).toEqual(['ac', 'ac:return', 'v', 'assumed-return'].filter((id) => id !== 'assumed-return'))
+    expect(setup.openings.map((o) => o.id)).toEqual(['ac', 'ac:return', 'v', 'srv', 'srv:return'])
     const ac = setup.openings[0]
     // Against the top wall, blowing down the plan and downwards.
     expect(ac.normal.y).toBeCloseTo(Math.cos(Math.PI / 6), 6)
@@ -419,11 +431,13 @@ describe('the room of a drawing', () => {
     expect(ac.centreMm).toMatchObject({ x: 2400, y: 320 })
     expect(setup.openings[2].flowM3s).toBeCloseTo(200 * 0.00047194745, 9)
     expect(setup.fans).toHaveLength(1)
-    expect(setup.heat.map((h) => [h.id, h.watts])).toEqual([['hot', 1500], ['srv', 300]])
+    // The server's heat leaves in the air of its own fans.
+    expect(setup.heat.map((h) => [h.id, h.watts])).toEqual([['hot', 1500]])
+    expect(setup.openings.find((o) => o.id === 'srv')!.sensibleW).toBe(300)
     expect(notes.join('\n')).toMatch(/assumed/)
     const solver = createFlowSolver(setup)
     for (let n = 0; n < 5; n++) solver.step()
-    expect(solver.diagnostics().inflowM3s).toBeCloseTo(500 * 0.00047194745, 6)
+    expect(solver.diagnostics().inflowM3s).toBeCloseTo(500 * 0.00047194745 + 300 / (1.2 * 1005 * 12), 6)
   }, 30000)
 
   it('adds a return when a supply has none, takes any shape of room, and refuses no room', () => {
@@ -510,7 +524,7 @@ const flat = () =>
     add({ type: 'room', id: 'office', name: 'Office', x: 6500, y: 4500 }),
     thing('ac', 'arch.aircon', 1500, 100, { }),
     thing('v', 'tech.supplyvent', 6500, 1500, { airflowCfm: 120 }),
-    thing('srv', 'tech.server', 8000, 5000),
+    thing('srv', 'tech.switch', 8000, 5000),
   ])
 
 const home = (open: string[] = []) => {
@@ -732,4 +746,16 @@ describe('what else the flow gives', () => {
       expect(d.supplyC!.h).toBeGreaterThan(30)
     }
   }, 120000)
+})
+
+describe('air leakage', () => {
+  it('settles a heated closed room where the leaking air carries its heat away', () => {
+    const solver = createFlowSolver(room({ openings: [], heat: [heater(60)], surfaceWm2K: 0, leak: { ach: 1, outsideC: 10 } }))
+    run(solver, 300)
+    // 60 W over 1 air change an hour of 18.75 m3 at 1206 J/m3K: 9.55 K above outdoors.
+    const field = solver.field()
+    const air = [...field.temperature].filter((_, i) => !field.solid[i])
+    expect(air.reduce((sum, v) => sum + v, 0) / air.length).toBeCloseTo(10 + 60 / ((18.75 * 1206) / 3600), 0)
+    expect(solver.diagnostics().leakW).toBeCloseTo(-60, -1)
+  })
 })

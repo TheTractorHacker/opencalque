@@ -25,14 +25,67 @@ export interface FlowOpeningExtras {
   returnId?: string
   /** The drawing node it stands for. */
   deviceId?: string
+  /** The middle of its device on the plan, on the device's own side of any wall it is drawn against or into. */
+  atMm?: Vec2
+  /** Of a grille with louvres: how it is set, so that its jet can be turned. It is placed by `facing`, and `normal` is the way its jet leaves. */
+  louvres?: FlowLouvres
+  /**
+   * The fans of a piece of equipment: its `sensibleW` is heat it gives off, not what a unit puts
+   * out. With `riseK`, its airflow is not stated and follows its watts by that temperature rise (assumed).
+   */
+  gear?: { riseK?: number }
+}
+
+/** Unit vectors: the way a grille faces, and where positive louvre angles turn its jet (up or down, and sideways). */
+export interface FlowLouvres {
+  facing: P3
+  up: P3
+  side: P3
+}
+
+/** A slab of a piece of equipment as 3D draws it, plan mm and height above the floor. */
+export interface FlowSlab {
+  outline: Vec2[]
+  bottom: number
+  top: number
+  /** Of a sloped one: under and over each point of the outline. */
+  bottoms?: number[]
+  tops?: number[]
+  finish?: string
+}
+
+/** A piece of equipment as it looks: for drawing only, the solver does not read it. */
+export interface FlowBody {
+  /** The drawing node. */
+  id: string
+  name: string
+  centreMm: P3
+  solids: FlowSlab[]
+  /** Where its hot air leaves the building, for showing that it does. */
+  outdoors?: { centreMm: P3; direction: P3 }
 }
 
 export interface FlowFanExtras {
   deviceId?: string
+  /** A room fan (`fans.ts`): how it is drawn and how its push is laid. None: a ceiling fan. */
+  style?: 'pedestal' | 'desk' | 'tower' | 'box'
+  /** What it stands on, mm above the floor: for drawing its stand. */
+  footMm?: number
+  /** Of a tower's slot: how tall it is, `radiusMm` then being half its width. */
+  tallMm?: number
+  /** Degrees it sweeps, about the vertical through `centreMm`, `direction` its middle. */
+  sweepDeg?: number
+  /** Switched off: it is shown, and moves no air. */
+  off?: boolean
 }
 
 export interface FlowHeatExtras {
   deviceId?: string
+  /**
+   * The condenser of an air conditioner whose heat stays in the air: its electrical draw, W. The
+   * box gives off that and what the unit's supplies take out of the air.
+   */
+  condenserW?: number
 }
 
 export interface FlowOpening extends FlowOpeningExtras {
@@ -70,7 +123,37 @@ export interface FlowHeat extends FlowHeatExtras {
   watts: number
 }
 
+/** A door or an opening through a wall, as it is drawn: `a` to `b` along the middle of its wall. */
+export interface FlowDoorLeaf {
+  /** The drawing node; a doorway between rooms has the same. */
+  id: string
+  name: string
+  a: Vec2
+  b: Vec2
+  wallMm: number
+  sillMm: number
+  heightMm: number
+  leaf: 'hinged' | 'double' | 'sliding' | 'none'
+  /** The end its hinges are at. */
+  hinge: 'a' | 'b'
+  /** How far it is drawn open, degrees. */
+  angleDeg: number
+  /** Unit, across the wall: the side its leaf opens to. */
+  swing: Vec2
+}
+
+/** The building as it is drawn, for the picture only: the solver does not read it (`shell.ts`). */
+export interface FlowShell {
+  /** Walls at their thickness, floor to ceiling, and what stands under and over each door and window. */
+  walls: FlowSlab[]
+  /** Outlines that together floor all that walls and rooms stand on. */
+  floors: Vec2[][]
+  doors: FlowDoorLeaf[]
+  windows: { a: Vec2; b: Vec2; wallMm: number; sillMm: number; heightMm: number }[]
+}
+
 export interface FlowSetupExtras {
+  shell?: FlowShell
   /**
    * Whole home (one storey): the rooms whose union is the air space. `outline` of the setup is then
    * the bounding rectangle of them all, with no holes, so that the extent stays readable from it.
@@ -78,8 +161,20 @@ export interface FlowSetupExtras {
   rooms?: { id: string; name: string; outline: Vec2[]; holes: Vec2[][] }[]
   /** Between rooms: `a` to `b` along the wall's centreline. Open ones pass air, closed ones are wall. */
   doorways?: { id: string; name: string; a: Vec2; b: Vec2; sillMm: number; heightMm: number; wallMm: number; open: boolean }[]
+  /** The equipment as it looks. */
+  bodies?: FlowBody[]
   /** Walls with their own U-value and the temperature behind them. */
   surfaces?: { a: Vec2; b: Vec2; uWm2K: number; outsideC: number }[]
+  /** A floor over outdoor air (a raised floor), and a ceiling under the sky or an attic at its temperature. */
+  floorBeyond?: { uWm2K: number; outsideC: number }
+  ceilingBeyond?: { uWm2K: number; outsideC: number }
+  /**
+   * Air leakage as a heat exchange: this many air changes an hour with air at `outsideC`, alike in
+   * every cell. No draught is resolved: no air moves for it.
+   */
+  leak?: { ach: number; outsideC: number }
+  /** Whether no storey lies over this one. */
+  underSky?: boolean
 }
 
 export interface FlowSetup extends FlowSetupExtras {
@@ -147,9 +242,14 @@ export interface FlowDevice {
   /** 0 to 100. */
   fanPct?: number
   direction?: 'down' | 'up'
-  /** Of the discharge, below horizontal. */
+  /** Of the discharge, below horizontal (of a ceiling or floor vent: off straight, towards its own -Y when negative). */
   tiltDeg?: number
-  basis: Partial<Record<'on' | 'mode' | 'capacityBtuh' | 'airflowCfm' | 'watts' | 'cop' | 'fanPct' | 'direction', Basis>>
+  /** Of the discharge, sideways, towards the unit's own +X when positive. */
+  panDeg?: number
+  /** Of a room fan with a head that turns: whether it does, and over how many degrees when it does. */
+  oscillate?: boolean
+  sweepDeg?: number
+  basis: Partial<Record<'on' | 'mode' | 'capacityBtuh' | 'airflowCfm' | 'watts' | 'cop' | 'fanPct' | 'direction' | 'tiltDeg' | 'panDeg' | 'oscillate' | 'sweepDeg', Basis>>
 }
 
 /** A what-if, kept in the HVAC scenario as its optional `flow`. It never actuates anything. */
@@ -164,6 +264,13 @@ export interface FlowScenario {
   outdoorC?: number
   /** U-value of the outer walls, W/m²K, for when `outdoorC` is given; assumed when left out. */
   wallU?: number
+  /** As `wallU`, of the ceiling, when it is exposed (left out: as the drawing's storeys say). */
+  roofU?: number
+  ceilingExposed?: boolean
+  /** Given only for a floor over outdoor air: its U-value, W/m²K. */
+  floorU?: number
+  /** Air changes an hour with outdoor air (`outdoorC`). */
+  leakAch?: number
   /** UTC ms, for history playback. */
   at?: number
 }
@@ -205,6 +312,8 @@ export interface FlowMetrics {
   agedPct: number
   supplyOutputW: number | null
   surfaceW: number | null
+  /** Heat leaking outdoor air gives (negative: takes), for the whole only; null with no leakage. */
+  leakW: number | null
   heatSourcesW: number
 }
 

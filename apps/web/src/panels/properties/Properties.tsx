@@ -30,6 +30,8 @@ import { LevelSettings } from './building'
 import { CableSettings } from './cable'
 import { Select } from '../../Select'
 import { StairMeasuresTip } from './stairMeasures'
+import { RackedIn, RackFront } from './rack'
+import { ThroughUnit } from './throughUnit'
 
 /* The Properties panel: what is selected, or the tool in use when nothing is. */
 
@@ -276,10 +278,16 @@ function Selection({ nodes }: { nodes: Node[] }) {
     ),
     // A paper's sheet, after where it lies: its format, which way up, its scale.
     single && node.type === 'paper' && <PaperFormat key="format" node={node} update={update} />,
-    single && mountOf(node, registry)?.on === 'wall' && !mountedOn(doc, node, registry) && <p key="mount" className="hint">{t('It is on no wall, so it does not follow one nor show in its elevations. Drag it onto a wall to fix it there.')}</p>,
+    single && mountOf(node, registry)?.on === 'wall' && !(node.type === 'parametric' && registry.parametric.get(node.kind)?.through) && !mountedOn(doc, node, registry) && <p key="mount" className="hint">{t('It is on no wall, so it does not follow one nor show in its elevations. Drag it onto a wall to fix it there.')}</p>,
   ].filter(Boolean)
   const measure = useEnclosed(nodes)
+  // What a single object is beyond its fields: a rack's units, the rack a device is in, the window a unit is in.
+  const object = single && node.type === 'parametric' && !inComponent ? node : null
+  const objectKind = object ? registry.parametric.get(object.kind) : undefined
   const extras: (SectionExtra | false | null)[] = [
+    !!objectKind?.rack && { title: msg('In the rack'), first: true, before: <RackFront key={object!.id} rack={object!} /> },
+    !!objectKind?.racked && { title: msg('Rack mounting'), before: <RackedIn device={object!} /> },
+    !!objectKind?.through && { title: msg('Window and wall'), before: <ThroughUnit unit={object!} /> },
     geometry.length > 0 && { title: GEOMETRY, after: geometry },
     // A column's material is one of its own fields, under its name after its shape: a section holding
     // only a Material row read as a piece of another. Walls, alone or with columns, keep theirs apart.

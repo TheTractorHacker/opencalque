@@ -16,7 +16,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { applyOps, boundsOf, buildScene, createDocument, elevationPrimitives, massing, toSVG, type Bounds, type Document, type NodeOf, type Op, type ParametricKind, type Solid, type Vec2 } from '@opencalque/core'
+import { applyOps, boundsOf, buildScene, createDocument, elevationPrimitives, massing, solidHeights, toSVG, type Bounds, type Document, type NodeOf, type Op, type ParametricKind, type Solid, type Vec2 } from '@opencalque/core'
 import { standardRegistry } from '@opencalque/warehouse'
 import { renderPng } from './render'
 
@@ -111,8 +111,9 @@ interface Face {
 function faces(solid: Solid): Face[] {
   const holes = (solid.holes ?? []).filter((hole) => hole.length >= 3)
   const ring = (points: Vec2[], z: number) => points.map((p): V3 => [p.x, p.y, z])
-  const low = ring(solid.outline, solid.bottom)
-  const high = ring(holes.length === 0 && solid.upper ? solid.upper : solid.outline, solid.top)
+  const { bottoms, tops } = solidHeights(solid)
+  const low = solid.outline.map((p, i): V3 => [p.x, p.y, bottoms[i]])
+  const high = (holes.length === 0 && solid.upper ? solid.upper : solid.outline).map((p, i): V3 => [p.x, p.y, tops[i]])
   const walls = (a: V3[], b: V3[]) => a.map((p, i) => [p, a[(i + 1) % a.length], b[(i + 1) % b.length], b[i]])
   const finish = solid.role === 'glass' ? 'glass' : solid.finish
   const inner = holes.flatMap((hole) => {
@@ -143,8 +144,10 @@ function normal(points: V3[], centre: V3): V3 {
 
 function grey(level: number, finish?: string): string {
   const v = Math.round(255 * Math.min(1, Math.max(0, level)))
-  if (finish === 'dark') return `rgb(${v * 0.3},${v * 0.3},${v * 0.33})`
-  if (finish === 'metal') return `rgb(${v * 0.85},${v * 0.9},${v})`
+  // Whole numbers: the PNG renderer paints a fractional `rgb()` black.
+  const part = (by: number) => Math.round(v * by)
+  if (finish === 'dark') return `rgb(${part(0.3)},${part(0.3)},${part(0.33)})`
+  if (finish === 'metal') return `rgb(${part(0.85)},${part(0.9)},${v})`
   return `rgb(${v},${v},${v})`
 }
 

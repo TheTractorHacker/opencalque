@@ -8,7 +8,7 @@ whole storey, using the walls, doors and equipment of your drawing.
 
 New in version 3.1.0; the 3.0.0 download does not have this window.
 
-The house, sensors, readings and prices on this page are invented. The pictures are from a development
+The house, sensors, readings and prices on this page are invented. The pictures are of 3.2.0, from a development
 build of the desktop app on Linux, with graphics drawn in software, and Home Assistant was a stand-in
 server. **Windows and NVIDIA graphics cards have not been tried.**
 
@@ -51,9 +51,11 @@ picture. These notes are in English only.
 
 ![The notes under Read from the drawing: ceiling height, fan speed, supply air and surface temperature](images/airflow/34-read-from-drawing.png)
 
-It reads supply and return vents, air conditioners, ceiling fans, space heaters, the central air handler,
+It reads supply and return vents, air conditioners, ceiling fans, room fans
+([chapter 7](07-equipment.md)), space heaters, the central air handler,
 and objects with a power in watts, such as a server. A heater with an airflow figure blows; one without
-only gives off heat.
+only gives off heat. From 3.2.0, servers and network gear draw air in and blow it out, and window units have
+louvres: see [chapter 7](07-equipment.md).
 
 Under **Room setup** you can change the ceiling height, cell size, starting temperature and the heat
 passing through the surfaces. In one room you can also add, move or remove supplies, returns, fans and
@@ -68,7 +70,8 @@ your drawing.
 
 In **one room**, every door and window is shut.
 
-In **Whole house** (one storey), tick a door under **Open doors** to let air through it. Inside doors
+In **Whole house** (one storey), tick a door under **Open doors**, or press it in the picture, to let air
+through it. Green doors are open, amber ones shut. Inside doors
 start shut. Windows and outside doors stay shut, and there are no stairwells.
 
 Both doors shut, seen from above. The rooms do not mix:
@@ -117,7 +120,8 @@ The other camera views:
 | ![The room from above](images/airflow/10-room-top.png) | ![The room from the front](images/airflow/36-room-front.png) | ![The room from the side](images/airflow/11-room-side.png) |
 
 Under **Camera and room** you can show one room of the house alone, make walls clear or solid, show the
-floor and ceiling, and hide equipment. Hiding only changes the picture; the air is still calculated with
+floor and ceiling, and hide equipment. Walls are drawn at their thickness; **Clear towards you** lowers
+those between you and a room. The view stays above the floor unless **Look from underneath** is ticked. Hiding only changes the picture; the air is still calculated with
 it.
 
 ![Only the Study shown, with the Camera and room choices](images/airflow/23-house-one-room-shown.png)
@@ -168,7 +172,7 @@ chosen in the app, not the verdict of a comfort standard.
 | Pink plate | Air return |
 | Lavender blades | Fan |
 | Orange box | Heat source, such as a heater or server |
-| Tan door leaf / green door frame | Shut door / open door |
+| Amber door / green door | Shut door / open door |
 | **▲** and **▼** with a number | Warmest and coldest spot at the heatmap's height |
 | A plain number on a line | A sensor's reading |
 
@@ -187,6 +191,11 @@ Under **Equipment state**, choose:
 | **Cooling** | Air units cool, heaters off |
 | **Passive circulation** | Air units, fans and blowing heaters off. Other heat, such as a server, stays |
 
+Under **The building**, **Insulation**, **Air leakage** and **Manufactured home or raised floor** are
+the HVAC estimate's own. With an outdoor temperature (the HVAC scenario's, unless you type another),
+leaking air is worked out as heat gained or lost evenly in every room. It is not a draught: no air is
+seen coming through cracks.
+
 You can also set the **Indoor** and **Outdoor temperature**, turn all ceiling fans to **Summer** (blowing
 down) or **Winter** (up), open doors, switch each item on or off, and open an item to change its mode,
 capacity, airflow, fan speed, power or efficiency. **Undo my changes** puts them back.
@@ -204,7 +213,7 @@ A small label says where a value came from:
 | **Simulated** | Calculated by this simulation |
 
 There is **no thermostat**: whatever is on runs all the time. In the invented heating run below, with 900 W
-of heater, a server and a heating unit all on, the rooms averaged about 85 to 91 °F.
+of heater, a server and a heating unit all on, the rooms averaged about 85 to 89 °F.
 
 ![The house in the heating what-if, coloured by temperature in °F](images/airflow/28-house-heating-fahrenheit.png)
 
@@ -226,6 +235,9 @@ are differences between two model runs, not promised savings.
 
 Connect and sync first, as in [Home Assistant](04-home-assistant.md). The app only reads; during this
 test the stand-in server received read requests (GET) only.
+
+In the desktop app, the **Home Assistant** button at the top of the window opens the connection, with the
+steps to make an access token.
 
 The app ties an entity to something in your plan when the object names it (its Home Assistant entity) or
 when you place it on the plan in the **History** tab. A door sensor can open or shut its door.
@@ -271,7 +283,7 @@ Click **Analytics** under the picture.
 
 **Sensors** puts each reading beside the simulated air at that place. Type the **Sensor height above the
 floor** if the drawing has none. The readings also set the starting temperature, so this is **not an
-independent check**. Here one sensor reads 26.5 °C where the simulation has 18.9 °C.
+independent check**. Here one sensor reads 26.5 °C where the simulation has 17.7 °C.
 
 ![The sensor table with readings and simulated values](images/airflow/31-sensors.png)
 
@@ -324,8 +336,8 @@ it"). **What is assumed**, in the window, lists the assumptions of your own run.
 
 **Nothing here has been run on Windows, on an RTX 4070 Super or on an RTX 4050.** Frame rate is unknown.
 
-1. **Get version 3.1.0** from the [releases page](https://github.com/TheTractorHacker/opencalque/releases): take
-   `HomeOS-Planner-3.1.0-windows-setup.exe`. Use the installer for this test, not the portable file.
+1. **Get version 3.2.0** from the [releases page](https://github.com/TheTractorHacker/opencalque/releases): take
+   `HomeOS-Planner-3.2.0-windows-setup.exe`. Use the installer for this test, not the portable file.
 2. **Choose the fast graphics processor** (laptop):
    - Open **Settings > System > Display > Graphics**.
    - Add **HomeOS Planner** (the installed program; right-click its Start menu shortcut and choose **Open

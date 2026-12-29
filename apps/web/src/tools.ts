@@ -29,7 +29,7 @@ export type Hint = [key: string, text: string]
  * shown that cannot be used yet. Each hint is a key and what it does; an empty key is a plain
  * instruction, and the first one is always the next thing to do.
  */
-export function hintsFor(tool: Tool, step: number, opening: boolean, selected = false, flips = false, mounted = false, view: 'elevation' | 'section' | 'views' | null = null, dimensionsInLine = false, curvedDivider = false, pulledCurve = false): Hint[] {
+export function hintsFor(tool: Tool, step: number, opening: boolean, selected = false, flips = false, mounted = false, view: 'elevation' | 'section' | 'views' | null = null, dimensionsInLine = false, curvedDivider = false, pulledCurve = false, through = false): Hint[] {
   const free: Hint = ['Alt', t('ignores the grid and snapping')]
   // What measures the drawing never takes a point from the grid (MEASURING in canvas/gesture.ts).
   const unsnapped: Hint = ['Alt', t('ignores snapping')]
@@ -155,8 +155,9 @@ export function hintsFor(tool: Tool, step: number, opening: boolean, selected = 
       if (view) return [['', t('Click where the view goes')], ['Esc', t('cancels')]]
       if (opening) return [['', t('Click a wall to place it')], ['R', t('rotates')], ...flip(t('hinges it on its other side')), ['Alt', t('places it freely, off walls and grid')]]
       // What is fixed on walls goes on a face, turned to stand out of it: R would be undone at once.
-      if (mounted) return [['', t('Click beside a wall to fix it on that face')], ['', t('far from walls, it is placed as it is')], ['Alt', t('places it freely, off walls and grid')]]
-      return [['', t('Click to place it')], ['R', t('rotates')], free]
+      // A unit that goes through its wall sits in it or on a window's sill, not on a face.
+      if (mounted) return [['', through ? t('Click a wall to place it') : t('Click beside a wall to fix it on that face')], ['', t('far from walls, it is placed as it is')], ['Alt', t('places it freely, off walls and grid')], ['Esc', t('finishes')]]
+      return [['', t('Click to place it')], ['R', t('rotates')], free, ['Esc', t('finishes')]]
     // Its outline point by point, as a polygon is drawn; or at once, the floor of the room double-clicked.
     case 'slab':
       if (step === 0) return [['', t('Click a corner of the slab')], ['', t('Double-click inside a room for a slab under it, out to its walls')], rested]

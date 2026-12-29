@@ -87,7 +87,7 @@ export class StreamlineLayer implements FlowLayer {
     for (let done = 0; job.traces.length < job.seeds.length; done++) {
       // Paused, nothing moves that a longer frame would be seen in.
       if (!first && (playing ? done >= 24 || performance.now() - start > BUDGET : performance.now() - start > 40)) return
-      const line = trace(job.field, job.seeds[job.traces.length], points, data.setup.openings)
+      const line = trace(job.field, job.seeds[job.traces.length], points, data.setup.openings, undefined, this.textures.walled)
       this.fit(line, job.field, job.by)
       job.traces.push(line)
     }

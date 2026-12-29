@@ -18,13 +18,14 @@ import { AnalyticsPanel, sensorPoints } from './AnalyticsPanel'
 import type { Preset } from './camera'
 import { Fold } from './controls'
 import { useUnits } from './format'
+import { HaDialog } from './HaDialog'
 import type { ColourBy, FlowWorkerReply, FlowWorkerRequest } from './layers/types'
 import { sortFoamFiles } from './openfoam'
 import { applyInputs, readSpace, signatureOf, spacesOf, type Applied, type Space } from './pipeline'
 import { ScenarioPanel } from './ScenarioPanel'
 import { fineCell, sampleRoom, setupFromCfd } from './setup'
 import { SetupPanel } from './SetupPanel'
-import { setView, useFlow, withAdded, type FlowResult } from './state'
+import { changeOwn, setView, shownFlow, useFlow, withAdded, type FlowResult } from './state'
 import { Timeline } from './Timeline'
 import { canRecord, FlowView, type Overlay } from './view'
 import { ViewPanel } from './ViewPanel'
@@ -56,6 +57,15 @@ function inputsNow(change: { at?: number } = {}): Applied | null {
   return applyInputs({ ...state, ...change, doc: useStore.getState().doc, dataset: homeos.datasets.find((d) => d.id === homeos.datasetId)?.dataset, hvac: homeos.scenarios[homeos.current] })
 }
 
+/** A door pressed in the picture: opened or shut as its box in the scenario does, or told why it cannot be. */
+function pressDoor(id: string, open: boolean): void {
+  const { setup, openFoam } = useFlow.getState()
+  if (openFoam) return
+  if (!setup?.rooms) return toast(t('In one room every door is shut. Choose the whole house to open doors.'))
+  if (!setup.doorways?.some((d) => d.id === id)) return toast(t('Only doors between two rooms open here: no outdoor air is worked out.'))
+  changeOwn((own) => ({ ...own, doors: { ...own.doors, [id]: open ? 'open' : 'closed' } }))
+}
+
 export default function FlowWindow() {
   const doc = useStore((s) => s.doc)
   const list = useMemo(() => spacesOf(doc), [doc])
@@ -77,6 +87,7 @@ export default function FlowWindow() {
   const [recording, setRecording] = useState(false)
   const [readError, setReadError] = useState<string | null>(null)
   const [figures, setFigures] = useState(false)
+  const [connecting, setConnecting] = useState(false)
 
   const applied = useMemo(() => applyInputs({ doc, setup, planId, devices, notes, choice, own, entities, at, outdoorEntity, dataset, hvac }), [doc, setup, planId, devices, notes, choice, own, entities, at, outdoorEntity, dataset, hvac])
   const signature = applied ? signatureOf(applied.model.setup, view.quality === 'high') : ''
@@ -102,6 +113,7 @@ export default function FlowWindow() {
     notice,
     stagnation: [t('Stagnant'), t('Calm'), t('Draughty')],
     speed: units.speed,
+    door: (name, open) => (open ? t('{name}: open', { name }) : t('{name}: shut', { name })),
     sensors: points.map((p) => ({ text: units.temperature(p.measuredC), at: p.positionMm })),
   }
   const overlayKey = JSON.stringify([view.colourBy, units.speedUnit, units.temperatureUnit, notice, overlay.stagnation, overlay.sensors])
@@ -131,16 +143,17 @@ export default function FlowWindow() {
 
   useEffect(() => {
     try {
-      scene.current = new FlowView(box.current!, legend.current!, names.current!, useFlow.getState().view, overlay)
+      scene.current = shownFlow.view = new FlowView(box.current!, legend.current!, names.current!, useFlow.getState().view, overlay)
       scene.current.onFewer = (fewer) => useFlow.setState({ fewer })
       scene.current.onPlane = (positionMm) => setView({ section: { ...useFlow.getState().view.section, positionMm } })
+      scene.current.onDoor = pressDoor
     } catch {
       setNoWebGl(true)
     }
     return () => {
       stop()
       scene.current?.dispose()
-      scene.current = null
+      scene.current = shownFlow.view = null
     }
   }, [])
 
@@ -240,6 +253,12 @@ export default function FlowWindow() {
     }
   }
 
+  // The connection may be another now: what was read of the home is read again.
+  const connected = () => {
+    setConnecting(false)
+    if (useFlow.getState().choice === 'live') void readHome()
+  }
+
   const openResults = async (chosen: File[]) => {
     const found = sortFoamFiles(await Promise.all(chosen.map((file) => file.text())))
     const input = found.input ?? useHomeos.getState().cfdInput
@@ -294,165 +313,171 @@ export default function FlowWindow() {
   const playLabel = view.playing ? t('Pause the animation') : t('Play the animation')
 
   return (
-    <Modal label={t('Flow simulation')} className="flow" onClose={close}>
-      <header>
-        <h2>{t('Flow simulation')}</h2>
-        <p className="flow-notice" role="note">
-          {notice}
-        </p>
-        <button className="text-button" onClick={close}>
-          {t('Done')}
-        </button>
-      </header>
-      <div className="flow-body">
-        <div className="flow-setup">
-          <Choice
-            label={t('Space')}
-            value={room}
-            onChange={(id) => {
-              stop()
-              useFlow.setState({ own: {} })
-              chooseSpace(doc, list.find((s) => s.id === id))
-            }}
-            options={[...list.map((s) => ({ value: s.id, label: spaceName(s) })), { value: 'sample', label: t('Sample room') }]}
-          />
-          {applied && !openFoam && <ScenarioPanel applied={applied} onRefresh={() => void readHome()} reading={readError} />}
-          {pictured && <ViewPanel setup={pictured} field={field} />}
-          {setup && !openFoam && (
-            <Fold title={t('Room setup')}>
-              <SetupPanel />
+    <>
+      <Modal label={t('Flow simulation')} className="flow" onClose={close}>
+        <header>
+          <h2>{t('Flow simulation')}</h2>
+          <p className="flow-notice" role="note">
+            {notice}
+          </p>
+          <button type="button" className="pill" onClick={() => setConnecting(true)}>
+            {t('Home Assistant')}
+          </button>
+          <button className="text-button" onClick={close}>
+            {t('Done')}
+          </button>
+        </header>
+        <div className="flow-body">
+          <div className="flow-setup">
+            <Choice
+              label={t('Space')}
+              value={room}
+              onChange={(id) => {
+                stop()
+                useFlow.setState({ own: {} })
+                chooseSpace(doc, list.find((s) => s.id === id))
+              }}
+              options={[...list.map((s) => ({ value: s.id, label: spaceName(s) })), { value: 'sample', label: t('Sample room') }]}
+            />
+            {applied && !openFoam && <ScenarioPanel applied={applied} onRefresh={() => void readHome()} reading={readError} />}
+            {pictured && <ViewPanel setup={pictured} field={field} />}
+            {setup && !openFoam && (
+              <Fold title={t('Room setup')}>
+                <SetupPanel />
+              </Fold>
+            )}
+            <Fold title={t('OpenFOAM')}>
+              <p className="hint">{t('Shows a case you have solved yourself: choose its U and T files of the last time step, with the input.json saved with the case.')}</p>
+              <div className="homeos-actions">
+                <button className="pill" onClick={() => files.current?.click()}>
+                  {t('Load OpenFOAM results…')}
+                </button>
+                {openFoam && (
+                  <button className="pill" onClick={() => useFlow.setState({ openFoam: null, error: null })}>
+                    {t('Back to the preview')}
+                  </button>
+                )}
+              </div>
+              <input
+                ref={files}
+                type="file"
+                multiple
+                hidden
+                onChange={(e) => {
+                  const chosen = [...(e.target.files ?? [])]
+                  e.target.value = ''
+                  if (chosen.length) void openResults(chosen)
+                }}
+              />
             </Fold>
-          )}
-          <Fold title={t('OpenFOAM')}>
-            <p className="hint">{t('Shows a case you have solved yourself: choose its U and T files of the last time step, with the input.json saved with the case.')}</p>
-            <div className="homeos-actions">
-              <button className="pill" onClick={() => files.current?.click()}>
-                {t('Load OpenFOAM results…')}
+            {drawn && drawn.assumptions.length > 0 && (
+              <Fold title={t('What is assumed')}>
+                <ul className="hint" lang="en">
+                  {drawn.assumptions.map((a, i) => (
+                    <li key={i}>{units.note(a)}</li>
+                  ))}
+                </ul>
+              </Fold>
+            )}
+          </div>
+          <div className="flow-main">
+            <div className="flow-bar">
+              {running ? (
+                <>
+                  {!playback && (
+                    <button className="pill" onClick={pause}>
+                      {paused ? t('Resume') : t('Pause solving')}
+                    </button>
+                  )}
+                  <button className="pill" onClick={stop}>
+                    {t('Stop')}
+                  </button>
+                </>
+              ) : (
+                <button className="pill active" disabled={!setup || noWebGl} onClick={() => void run()}>
+                  {t('Run')}
+                </button>
+              )}
+              <span className="flow-status" role="status">
+                {status}
+              </span>
+              <span className="flow-space" />
+              {!openFoam && !frames.length && (
+                <>
+                  <button className="pill" disabled={!result || running} title={t('Keep this result to compare another with it')} onClick={() => useFlow.setState({ kept: result, shown: 'current' })}>
+                    {t('Keep as A')}
+                  </button>
+                  {kept && (
+                    <div className="flow-ab" role="group" aria-label={t('Result shown')}>
+                      <button className={`pill${shown === 'kept' ? ' active' : ''}`} aria-pressed={shown === 'kept'} onClick={() => useFlow.setState({ shown: 'kept' })}>
+                        {t('Show A')}
+                      </button>
+                      <button className={`pill${shown === 'current' ? ' active' : ''}`} aria-pressed={shown === 'current'} disabled={!result} onClick={() => useFlow.setState({ shown: 'current' })}>
+                        {t('Show B')}
+                      </button>
+                      <button className="pill" onClick={() => useFlow.setState({ kept: null, shown: 'current' })}>
+                        {t('Forget A')}
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+            {running && !paused && <progress className="flow-progress" aria-label={t('Solving')} />}
+            {error && (
+              <p className="homeos-error flow-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="flow-view" ref={box}>
+              <canvas className="flow-labels" ref={names} />
+              <canvas className="flow-legend" ref={legend} />
+              {!noWebGl && pictured && (
+                <div className="flow-views" role="group" aria-label={t('View')}>
+                  {(
+                    [
+                      ['iso', t('Isometric')],
+                      ['top', t('Top')],
+                      ['front', t('Front')],
+                      ['side', t('Side')],
+                    ] as [Preset, string][]
+                  ).map(([preset, label]) => (
+                    <button key={preset} type="button" onClick={() => scene.current?.view(preset)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {noWebGl && <p className="flow-empty">{t('This computer cannot draw 3D graphics (WebGL), which the animation needs.')}</p>}
+            </div>
+            {choice === 'history' && !openFoam && <Timeline disabled={!setup || noWebGl || running} onPlayback={(instants) => void playMoments(instants)} onCancel={stop} />}
+            <div className="flow-bar">
+              <button className="icon-button" title={playLabel} aria-label={playLabel} onClick={() => setView({ playing: !view.playing })}>
+                {view.playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
               </button>
-              {openFoam && (
-                <button className="pill" onClick={() => useFlow.setState({ openFoam: null, error: null })}>
-                  {t('Back to the preview')}
+              <Select aria-label={t('Speed of the animation')} title={t('Speed of the animation')} value={String(view.rate)} onChange={(v) => setView({ rate: Number(v) })} options={[0.25, 0.5, 1, 2, 4].map((v) => ({ value: String(v), label: `${v}×` }))} />
+              <span className="flow-space" />
+              <button className="pill" aria-expanded={figures} onClick={() => setFigures(!figures)}>
+                {t('Analytics')}
+              </button>
+              <button className="pill" disabled={noWebGl} onClick={savePicture}>
+                {t('Save a picture…')}
+              </button>
+              {canRecord() && (
+                <button className={`pill${recording ? ' active' : ''}`} disabled={noWebGl} onClick={record}>
+                  {recording ? t('Stop recording and save…') : t('Record a clip')}
                 </button>
               )}
             </div>
-            <input
-              ref={files}
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => {
-                const chosen = [...(e.target.files ?? [])]
-                e.target.value = ''
-                if (chosen.length) void openResults(chosen)
-              }}
-            />
-          </Fold>
-          {drawn && drawn.assumptions.length > 0 && (
-            <Fold title={t('What is assumed')}>
-              <ul className="hint" lang="en">
-                {drawn.assumptions.map((a, i) => (
-                  <li key={i}>{units.note(a)}</li>
-                ))}
-              </ul>
-            </Fold>
-          )}
-        </div>
-        <div className="flow-main">
-          <div className="flow-bar">
-            {running ? (
-              <>
-                {!playback && (
-                  <button className="pill" onClick={pause}>
-                    {paused ? t('Resume') : t('Pause solving')}
-                  </button>
-                )}
-                <button className="pill" onClick={stop}>
-                  {t('Stop')}
-                </button>
-              </>
-            ) : (
-              <button className="pill active" disabled={!setup || noWebGl} onClick={() => void run()}>
-                {t('Run')}
-              </button>
-            )}
-            <span className="flow-status" role="status">
-              {status}
-            </span>
-            <span className="flow-space" />
-            {!openFoam && !frames.length && (
-              <>
-                <button className="pill" disabled={!result || running} title={t('Keep this result to compare another with it')} onClick={() => useFlow.setState({ kept: result, shown: 'current' })}>
-                  {t('Keep as A')}
-                </button>
-                {kept && (
-                  <div className="flow-ab" role="group" aria-label={t('Result shown')}>
-                    <button className={`pill${shown === 'kept' ? ' active' : ''}`} aria-pressed={shown === 'kept'} onClick={() => useFlow.setState({ shown: 'kept' })}>
-                      {t('Show A')}
-                    </button>
-                    <button className={`pill${shown === 'current' ? ' active' : ''}`} aria-pressed={shown === 'current'} disabled={!result} onClick={() => useFlow.setState({ shown: 'current' })}>
-                      {t('Show B')}
-                    </button>
-                    <button className="pill" onClick={() => useFlow.setState({ kept: null, shown: 'current' })}>
-                      {t('Forget A')}
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-          {running && !paused && <progress className="flow-progress" aria-label={t('Solving')} />}
-          {error && (
-            <p className="homeos-error flow-error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="flow-view" ref={box}>
-            <canvas className="flow-labels" ref={names} />
-            <canvas className="flow-legend" ref={legend} />
-            {!noWebGl && pictured && (
-              <div className="flow-views" role="group" aria-label={t('View')}>
-                {(
-                  [
-                    ['iso', t('Isometric')],
-                    ['top', t('Top')],
-                    ['front', t('Front')],
-                    ['side', t('Side')],
-                  ] as [Preset, string][]
-                ).map(([preset, label]) => (
-                  <button key={preset} type="button" onClick={() => scene.current?.view(preset)}>
-                    {label}
-                  </button>
-                ))}
+            {figures && (
+              <div className="flow-analytics" role="region" aria-label={t('Analytics')}>
+                <AnalyticsPanel result={drawn} kept={frames.length || openFoam ? null : kept} current={result} live={applied?.live ?? null} outdoorC={applied?.flow.outdoorC} />
               </div>
             )}
-            {noWebGl && <p className="flow-empty">{t('This computer cannot draw 3D graphics (WebGL), which the animation needs.')}</p>}
           </div>
-          {choice === 'history' && !openFoam && <Timeline disabled={!setup || noWebGl || running} onPlayback={(instants) => void playMoments(instants)} onCancel={stop} />}
-          <div className="flow-bar">
-            <button className="icon-button" title={playLabel} aria-label={playLabel} onClick={() => setView({ playing: !view.playing })}>
-              {view.playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
-            </button>
-            <Select aria-label={t('Speed of the animation')} title={t('Speed of the animation')} value={String(view.rate)} onChange={(v) => setView({ rate: Number(v) })} options={[0.25, 0.5, 1, 2, 4].map((v) => ({ value: String(v), label: `${v}×` }))} />
-            <span className="flow-space" />
-            <button className="pill" aria-expanded={figures} onClick={() => setFigures(!figures)}>
-              {t('Analytics')}
-            </button>
-            <button className="pill" disabled={noWebGl} onClick={savePicture}>
-              {t('Save a picture…')}
-            </button>
-            {canRecord() && (
-              <button className={`pill${recording ? ' active' : ''}`} disabled={noWebGl} onClick={record}>
-                {recording ? t('Stop recording and save…') : t('Record a clip')}
-              </button>
-            )}
-          </div>
-          {figures && (
-            <div className="flow-analytics" role="region" aria-label={t('Analytics')}>
-              <AnalyticsPanel result={drawn} kept={frames.length || openFoam ? null : kept} current={result} live={applied?.live ?? null} outdoorC={applied?.flow.outdoorC} />
-            </div>
-          )}
         </div>
-      </div>
-    </Modal>
+      </Modal>
+      {connecting && <HaDialog onClose={connected} />}
+    </>
   )
 }

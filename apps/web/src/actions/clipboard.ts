@@ -1,4 +1,4 @@
-import { buildScene, lookedAt, viewInside, viewPlacement, clipPlacement, copyNodes, elevationPasteOps, isClipboard, paperContents, parseDocument, pasteNodes, pasteOffset, relocateClip, removeOps, rootOf, sceneBounds, toSVG, withPlacement, type Document, type Modifier, type Node, type Op, type Transform, type Vec2 } from '@opencalque/core'
+import { buildScene, lookedAt, viewInside, viewPlacement, clipPlacement, copyNodes, elevationPasteOps, isClipboard, paperContents, parseDocument, pasteNodes, pasteOffset, relocateClip, removeOps, rootOf, sceneBounds, toSVG, withPlacement, type Document, type Modifier, type Node, type Op, type Transform, type Vec2, rackContents } from '@opencalque/core'
 import { registry } from '../extensions'
 import { placePicture } from '../floorplan'
 import { t } from '../i18n'
@@ -30,9 +30,14 @@ let pending = false
  */
 export function withPaperContents(ids: string[]): string[] {
   const { doc, scope } = get()
-  if (!ids.some((id) => doc.nodes[id]?.type === 'paper')) return ids
+  // A rack is copied with what is racked in it, too.
+  const all = ids.flatMap((id) => {
+    const node = doc.nodes[id]
+    return node?.type === 'parametric' && registry.parametric.get(node.kind)?.rack ? [id, ...rackContents(doc, node, registry).map((held) => held.node.id)] : [id]
+  })
+  if (!all.some((id) => doc.nodes[id]?.type === 'paper')) return [...new Set(all)]
   const scene = buildScene(doc, scope, registry)
-  return [...new Set(ids.flatMap((id) => [id, ...paperContents(scene, id)]))]
+  return [...new Set(all.flatMap((id) => [id, ...paperContents(scene, id)]))]
 }
 
 /**

@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { createDocument } from '@opencalque/core'
-import { createFlowSolver, sampleField, validateFlowSetup, type FlowField } from '@opencalque/homeos/airflow'
+import { SWEEP_PERIOD_S, sweepReachMm } from '@opencalque/homeos/fans'
+import { aimJet, anglesOf, createFlowSolver, sampleField, validateFlowSetup, type FlowField, type FlowSetup } from '@opencalque/homeos/airflow'
 import { colourInto } from './colors'
 import { sortFoamFiles } from './openfoam'
 import { boundsOf, fineCell, newFan, newHeat, newOpening, place, placementOf, sampleRoom, setupFromCfd, wallsOf, withHeight } from './setup'
 import { FieldTextures } from './layers/field'
 import { Governor } from './layers/governor'
-import { ACROSS, emittersOf, ParticleCpu, sinksOf, substepsFor } from './layers/particleCpu'
+import { ACROSS, emittersOf, ParticleCpu, sinksOf, substepsFor, turnedEmitters } from './layers/particleCpu'
 import { classOf } from './layers/stagnation'
 import { arrowsOf } from './layers/vectors'
 import { DEFAULT_FLOW_VIEW } from './options'
 import { unitsOf } from './format'
 import { applyInputs, layersOfMode, MODES, modeOf, runtimeOf, type Inputs } from './pipeline'
 import { cutAt, extremesAt } from './plane'
-import { wallPanels } from './room'
+import { buildRoom, slabCorners, swingHeads, wallPanels } from './room'
 import { available, rangeOf, seedsOf, trace } from './trails'
 
 const names = { supply: 'Supply 1', return: 'Return 1', heat: 'Heat 1' }
@@ -335,5 +336,74 @@ describe('runtime from a history', () => {
     // A temperature says nothing of running, however far above the threshold of a meter.
     const warm = [20, 60, 60].map((v, h) => ({ ...sample('sensor.t', h, v, String(v), 'power'), unit: '°C', quantity: 'temperature' as const }))
     expect(runtimeOf(warm, 'sensor.t')).toEqual({ onMs: 0, knownMs: 0, starts: 0 })
+  })
+})
+
+describe('equipment drawn as it looks', () => {
+  const louvres = { facing: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 0, z: 1 }, side: { x: 0, y: -1, z: 0 } }
+
+  it('raises the slabs of a body, sloped ones included', () => {
+    const square = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }]
+    const flat = slabCorners({ outline: square, bottom: 10, top: 20 })
+    expect(flat).toHaveLength(4 * 6 + 2 * 2 * 3)
+    expect(new Set(flat.map((p) => p.z))).toEqual(new Set([10, 20]))
+    const sloped = slabCorners({ outline: square, bottom: 10, top: 40, bottoms: [10, 10, 30, 30], tops: [20, 20, 40, 40] })
+    expect(sloped.filter((p) => p.x === 100 && p.y === 100).map((p) => p.z).sort()).toContain(30)
+  })
+
+  it('starts particles and lines on a louvred grille, whichever way its jet leaves, and none at fans that move nothing', () => {
+    const room = sampleRoom(names)
+    const out = { id: 'u', name: 'u', kind: 'supply' as const, centreMm: { x: 100, y: 2000, z: 1000 }, widthMm: 400, heightMm: 100, normal: aimJet(louvres, -30, 40), louvres, flowM3s: 0.1, temperatureC: 14 }
+    const idle = { ...out, id: 's', louvres: undefined, normal: { x: 1, y: 0, z: 0 }, flowM3s: 0, gear: {}, returnId: 's:return' }
+    const intake = { ...idle, id: 's:return', kind: 'return' as const, returnId: undefined }
+    const setup = { ...room, openings: [out, idle, intake] }
+    const [emitter] = emittersOf({ openings: setup.openings, fans: [] }, uniform())
+    // Across the grille and up it: nothing of them along the way it faces.
+    expect([emitter.u[0], emitter.v[0]].map(Math.abs)).toEqual([0, 0])
+    expect(sinksOf(setup, uniform())).toEqual([])
+    const seeds = seedsOf({ openings: setup.openings, fans: [], heat: [] }, 200)
+    expect(seeds.every((s) => s.at.x === 210)).toBe(true)
+  })
+
+  it('keeps a louvred supply turned as it was when it is moved to another wall', () => {
+    const room = sampleRoom(names)
+    const supply = { ...room.openings[0], louvres, normal: aimJet(louvres, 10, 25) }
+    const moved = place(room, supply, { surface: 0, alongMm: 2000 })
+    expect(anglesOf(moved)).toEqual({ tiltDeg: 10, panDeg: 25 })
+    expect(placementOf(room, moved)).toMatchObject({ surface: 0, downDeg: 10 })
+    expect(place(room, moved, { surface: 'ceiling' }).louvres).toBeUndefined()
+  })
+})
+
+describe('room fans in the picture', () => {
+  const still: FlowSetup['fans'][number] = { id: 'a', name: 'Desk fan', style: 'desk', footMm: 750, centreMm: { x: 1000, y: 500, z: 1000 }, radiusMm: 150, direction: { x: 0, y: 1, z: 0 }, speedMs: 3 }
+  const fans: FlowSetup['fans'] = [still, { ...still, id: 'b', style: 'tower', radiusMm: 64, tallMm: 600, footMm: 0, sweepDeg: 90 }, { ...still, id: 'c', style: 'box', off: true }]
+  const room: FlowSetup = { outline: [{ x: 0, y: 0 }, { x: 2000, y: 0 }, { x: 2000, y: 1000 }, { x: 0, y: 1000 }], holes: [], heightMm: 1000, cellMm: 100, openings: [], fans, heat: [], initialTemperatureC: 22 }
+
+  it('gives off particles and lines only from those that run, over the arc of one that sweeps', () => {
+    const field = uniform()
+    const emitters = emittersOf(room, field)
+    expect(emitters.map((e) => [e.disc, !!e.sweep])).toEqual([[true, false], [false, true]])
+    // A quarter of the sweep's time on, it is 45 degrees to one side, out where its air is pushed.
+    const [kept, swung] = turnedEmitters(emitters, SWEEP_PERIOD_S / 4)
+    expect(kept).toBe(emitters[0])
+    const reach = sweepReachMm(fans[1], field.cellMm) / 1000
+    expect(swung.c[0]).toBeCloseTo(1 - reach * Math.SQRT1_2, 6)
+    expect(swung.c[1]).toBeCloseTo(0.5 + reach * Math.SQRT1_2, 6)
+    expect(swung.c[2]).toBeCloseTo(1, 6)
+    expect(seedsOf({ openings: [], fans: [fans[2]], heat: [] }, 100)).toEqual([])
+    const across = seedsOf({ openings: [], fans: [fans[1]], heat: [] }, 100).map((s) => s.at.x)
+    expect(Math.min(...across)).toBeLessThan(850)
+    expect(Math.max(...across)).toBeGreaterThan(1150)
+  })
+
+  it('draws each on its foot, turning the heads that sweep and the blades of those on', () => {
+    const built = buildRoom(room, { x: 1000, y: 500 })
+    // The box fan is off and the tower shows no rotor.
+    expect(built.rotors).toHaveLength(1)
+    expect(built.swings.map((s) => s.deg)).toEqual([90])
+    swingHeads(built.swings, SWEEP_PERIOD_S / 4)
+    expect(built.swings[0].head.rotation.y).toBeCloseTo(-Math.PI / 4, 9)
+    expect(built.labels.map((l) => l.text)).toEqual(['Desk fan', 'Desk fan', 'Desk fan'])
   })
 })

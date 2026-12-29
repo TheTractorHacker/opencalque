@@ -24,6 +24,7 @@ import {
   Ruler,
   RulerDimensionLine,
   ScanEye,
+  Server,
   Scissors,
   SeparatorVertical,
   Slice,
@@ -114,6 +115,7 @@ export const OTHERS = {
   window: { title: msg('Window'), icon: Grid2x2 },
   roof: { title: msg('Roof'), icon: House },
   library: { title: msg('Object library: stairs, furniture and every other object'), icon: LibraryBig },
+  equipment: { title: msg('Equipment: air conditioning, fans, racks, power, cameras and sensors'), icon: Server },
   arrange: { title: msg('Arrange: stacking order, align, space evenly'), icon: BringToFront },
   undo: { title: msg('Undo and redo'), icon: Undo2 },
 } satisfies Record<string, { title: string; icon: LucideIcon }>
@@ -137,6 +139,7 @@ export const TOOLBAR_DEFAULT: ToolbarLayout = [
   // One button for what goes into walls and over them, Window and Roof under the arrow of Door (the owner's choice), to keep the toolbar short.
   ['door', 'window', 'roof'],
   ['library'],
+  ['equipment'],
   ['cable'],
   SEPARATOR,
   [...CUT_TOOLS],

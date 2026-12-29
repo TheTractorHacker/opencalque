@@ -7,6 +7,7 @@ import { dividerLine, dividerPoints } from './divider'
 import { fadeColor, resolveColor, unseenColor } from './colors'
 import { DIMENSION_MARKER_SIZE, DIMENSION_TEXT_SIZE, styledDimension } from './dimensions'
 import { fillFields } from './fields'
+import { isRacked, rackContents, rackSpec } from './racks'
 import { tagLeader, tagOfValues, type TagField } from './tags'
 import { formatFeetInches } from './imperial'
 import { applyModifiers, movedModifiers, HATCH_INK, HATCH_WEIGHT, patternStrokes, viewLayers } from './modifiers'
@@ -136,6 +137,11 @@ export interface KindContext {
    * elevation), drawn there for a view that is on another page (`foreignViews`).
    */
   mark?: boolean
+  /**
+   * Drawn on a plan (`buildScene`): what is mounted in a rack is then only its outline, the rack
+   * saying how full it is, since the symbols of devices stacked in it were drawn over one another.
+   */
+  plan?: boolean
   /** Only what a view draws of the plan, without its line nor what it holds: the backdrop of what is drawn inside it (`buildScene`). */
   bare?: boolean
   /**
@@ -314,6 +320,29 @@ export function roomArea(node: Pick<NodeOf<'room'>, 'system' | 'decimal'>, area:
 /** A height above the floor as the plan writes it: in metres, or in inches for a drawing in feet. */
 export function heightText(z: number, drawing: DrawingSettings = {}): string {
   return drawing.system === 'imperial' ? `h ${Math.round(z / 25.4)}"` : `h ${(z / 1000).toFixed(2).replace('.', drawing.decimal ?? '.')}`
+}
+
+/** The outline round what a racked device draws: what a plan shows of it, inside its rack's symbol. */
+function rackedOutline(own: Primitive[]): Primitive[] {
+  const box = own.reduce<Bounds | null>((all, p) => unionBounds(all, primitiveBounds(p)), null)
+  if (!box) return own
+  const points = [{ x: box.minX, y: box.minY }, { x: box.maxX, y: box.minY }, { x: box.maxX, y: box.maxY }, { x: box.minX, y: box.maxY }]
+  // See-through: it lies over its rack's symbol and what the rack says of itself.
+  return [{ kind: 'path', points, closed: true, strokeWidth: 0.5, fill: 'none' }]
+}
+
+/** How tall what a rack says of how full it is, in mm. */
+const RACK_FILL_SIZE = 80
+
+/** On a plan, a rack with something in it says it: the units used of its units, and how many devices. */
+function rackFill(node: NodeOf<'parametric'>, ctx: KindContext): Primitive[] {
+  const spec = rackSpec(node, ctx.registry)
+  if (!spec) return []
+  const held = rackContents(ctx.doc, node, ctx.registry)
+  if (held.length === 0) return []
+  const used = new Set(held.flatMap(({ u, size }) => Array.from({ length: size }, (_, i) => u + i)).filter((u) => u <= spec.units)).size
+  const at = applyTransform({ x: 0, y: spec.depth * 0.32 }, node)
+  return [{ kind: 'text', x: at.x, y: at.y, text: `${used}/${spec.units} U · ${held.length}×`, size: RACK_FILL_SIZE, align: 'center' }]
 }
 
 /** How tall the height written beside an object fixed on a wall is, in mm. */
@@ -1769,11 +1798,12 @@ const KINDS: { [T in NodeType]: NodeKind<NodeOf<T>> } = {
   },
   parametric: {
     primitives: (node, ctx) => {
-      const own = parametricPrimitives(node, ctx)
+      const drawn = parametricPrimitives(node, ctx)
+      const own = ctx.plan && isRacked(node, ctx.registry) ? rackedOutline(drawn) : drawn
       // One made of a material as a wall is: what it draws closed, unfilled, is its mass, painted with the walls of that material.
       const union = ctx.registry.parametric.get(node.kind)?.material ? `wall:${wallMaterialOf(ctx.doc, node) ?? ''}` : undefined
       const massed = (p: Primitive): Primitive => (union && p.kind === 'path' && p.closed && p.fill === undefined ? { ...p, union, fill: WALL_FILL } : p)
-      return [...own.map((p) => massed(transformPrimitive(p, node))), ...heightLabel(node, own, ctx), ...captionOf(node, ctx)]
+      return [...own.map((p) => massed(transformPrimitive(p, node))), ...heightLabel(node, own, ctx), ...captionOf(node, ctx), ...(ctx.plan ? rackFill(node, ctx) : [])]
     },
     move: moveXY,
     // One whose kind says which of its lengths is its size along its X axis (a door's or a window's

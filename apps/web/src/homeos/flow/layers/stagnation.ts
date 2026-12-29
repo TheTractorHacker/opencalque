@@ -47,7 +47,7 @@ const FRAGMENT = /* glsl */ `
     for (float t = enter + stride * jitter; t < leave && alpha < 0.82; t += stride) {
       vec3 p = uEye + ray * t;
       vec4 s = textureLod(uVel, uvw(p), 0.0);
-      if (s.a < 0.6 || shownAt(p) < 0.5) continue;
+      if (s.a < 0.6 || walled(p) || shownAt(p) < 0.5) continue;
       float speed = length(s.rgb) / s.a;
       vec3 colour;
       float density;

@@ -1,11 +1,12 @@
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { FlowFan, FlowHeat, FlowOpening, FlowSetup } from '@opencalque/homeos/airflow'
+import { aimJet, anglesOf, type FlowFan, type FlowHeat, type FlowOpening, type FlowSetup } from '@opencalque/homeos/airflow'
 import { t } from '../../i18n'
 import { formatLength } from '../../units'
 import { Choice, LengthInput, NumberInput, TextInput } from '../parts'
 import { boundsOf, DIRECTIONS, directionName, M3S, newFan, newHeat, newOpening, place, placementOf, wallsOf, withHeight, type FlowUnit, type Surface, type Wall } from './setup'
 import { TemperatureInput, useUnits } from './format'
+import { changeDevice, LouvreFields } from './ScenarioPanel'
 import { changeSetup, useFlow } from './state'
 
 /* The left side of the flow window: what is in the room, each of it editable. */
@@ -67,6 +68,24 @@ function Position(props: { setup: FlowSetup; at: FlowOpening['centreMm']; onChan
   )
 }
 
+/** The louvres of an opening. Those of a drawn device are set as the scenario sets them, so that there is one setting of each. */
+function Louvres({ opening, set }: { opening: FlowOpening; set: (next: FlowOpening) => void }) {
+  const { devices, own } = useFlow()
+  const louvres = opening.louvres!
+  const device = devices.find((d) => d.id === opening.deviceId && d.tiltDeg !== undefined)
+  const now = anglesOf(opening)
+  const asked = device ? own.devices?.[device.id] : undefined
+  const tiltDeg = asked?.tiltDeg ?? now.tiltDeg
+  const panDeg = asked?.panDeg ?? now.panDeg
+  return (
+    <LouvreFields
+      tiltDeg={tiltDeg}
+      panDeg={panDeg}
+      onChange={(angles) => (device ? changeDevice(device.id, angles) : set({ ...opening, normal: aimJet(louvres, angles.tiltDeg ?? tiltDeg, angles.panDeg ?? panDeg) }))}
+    />
+  )
+}
+
 function OpeningFields({ setup, opening, unit }: { setup: FlowSetup; opening: FlowOpening; unit: FlowUnit }) {
   const set = (next: FlowOpening) => changeSetup((s) => ({ ...s, openings: s.openings.map((o) => (o.id === opening.id ? next : o)) }))
   const placement = placementOf(setup, opening)
@@ -109,7 +128,8 @@ function OpeningFields({ setup, opening, unit }: { setup: FlowSetup; opening: Fl
         <>
           <NumberInput label={t('Airflow ({unit})', { unit })} value={round(opening.flowM3s / M3S[unit])} onChange={(v) => v !== undefined && set({ ...opening, flowM3s: Math.max(0, v) * M3S[unit] })} />
           <TemperatureInput label={t('Supply air')} value={opening.temperatureC} onChange={(v) => v !== undefined && set({ ...opening, temperatureC: v })} />
-          {typeof placement.surface === 'number' && <NumberInput label={t('Blows down by (degrees)')} value={placement.downDeg} onChange={(v) => set(place(setup, opening, { downDeg: Math.max(-75, Math.min(75, v ?? 0)) }))} />}
+          {opening.louvres && <Louvres opening={opening} set={set} />}
+          {!opening.louvres && typeof placement.surface === 'number' && <NumberInput label={t('Blows down by (degrees)')} value={placement.downDeg} onChange={(v) => set(place(setup, opening, { downDeg: Math.max(-75, Math.min(75, v ?? 0)) }))} />}
         </>
       )}
     </>
@@ -167,7 +187,8 @@ export function SetupPanel() {
   const openings = (kind: 'supply' | 'return', title: string, add: string, name: (n: number) => string) => (
     <Group title={title} add={add} onAdd={() => changeSetup((s) => ({ ...s, openings: [...s.openings, newOpening(s, kind, name)] }))}>
       {setup.openings
-        .filter((o) => o.kind === kind)
+        // The fans of equipment go by its watts, not by hand.
+        .filter((o) => o.kind === kind && !o.gear)
         .map((o) => (
           <Item key={o.id} name={o.name} detail={kind === 'supply' ? `${Math.round(o.flowM3s / M3S[unit])} ${unit}, ${units.temperature(o.temperatureC)}` : ''} onRemove={() => changeSetup((s) => ({ ...s, openings: s.openings.filter((x) => x.id !== o.id) }))}>
             <OpeningFields setup={setup} opening={o} unit={unit} />
@@ -192,6 +213,7 @@ export function SetupPanel() {
       ) : (
         <>
           <Choice label={t('Airflow unit')} value={unit} onChange={(v) => useFlow.setState({ unit: v as FlowUnit })} options={Object.keys(M3S).map((u) => ({ value: u, label: u }))} />
+      {setup.openings.some((o) => o.gear) && <p className="hint">{t('Equipment with fans blows by its watts: set them in the drawing, or under Equipment in the scenario.')}</p>}
       {openings('supply', t('Supplies'), t('Add a supply'), (n) => t('Supply {n}', { n }))}
       {openings('return', t('Returns'), t('Add a return'), (n) => t('Return {n}', { n }))}
       <Group title={t('Fans')} add={t('Add a fan')} onAdd={() => changeSetup((s) => ({ ...s, fans: [...s.fans, newFan(s, (n) => t('Fan {n}', { n }))] }))}>

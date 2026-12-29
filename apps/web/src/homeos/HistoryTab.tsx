@@ -269,7 +269,7 @@ function DatasetView({ stored }: { stored: StoredDataset }) {
 }
 
 export function HistoryTab() {
-  const { datasets, datasetId, storageWorks } = useHomeos()
+  const { datasets, datasetId, storageWorks, assistantFirst } = useHomeos()
   const [file, setFile] = useState<{ name: string; content: string } | null>(null)
   useEffect(() => void loadDatasets(), [])
   const stored = datasets.find((d) => d.id === datasetId)
@@ -279,6 +279,7 @@ export function HistoryTab() {
   }
   return (
     <>
+      {assistantFirst && <HomeAssistant />}
       <Section
         title={t('Datasets')}
         hint={t('History is kept in this app’s own storage, not in the drawing. Export a dataset to keep or move it.')}
@@ -311,7 +312,7 @@ export function HistoryTab() {
           </>
         )}
       </Section>
-      <HomeAssistant />
+      {!assistantFirst && <HomeAssistant />}
       {file && <ImportForm key={file.name + file.content.length} file={file} onDone={() => setFile(null)} />}
       {stored && !file && <DatasetView key={stored.id} stored={stored} />}
     </>

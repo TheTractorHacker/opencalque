@@ -328,6 +328,26 @@ export function OpacitySlider({ value, onChange }: { value: number | undefined; 
   )
 }
 
+/** A slider under a number's field, to set it by hand; a slide is one step to undo. */
+export function SliderRow({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+  return (
+    <div className="slider-row">
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={Math.min(max, Math.max(min, value))}
+        aria-label={label}
+        onPointerDown={() => {
+          const mark = useStore.getState().past.length
+          window.addEventListener('pointerup', () => collapseHistory(mark), { once: true })
+        }}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+    </div>
+  )
+}
+
 /** A percentage as it may be set: a whole number from 0 to 100. */
 const asPercent = (value: number) => Math.min(100, Math.max(0, Math.round(value)))
 

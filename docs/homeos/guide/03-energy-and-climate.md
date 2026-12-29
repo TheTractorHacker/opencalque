@@ -137,17 +137,22 @@ weather and how the rooms are used, together called a **scenario**.
    ![The empty HVAC tab with the Start an estimate button](images/energy/hvac-start.png)
 
 2. Type a **Name** for the scenario.
-3. Under **1. Weather and comfort**, type **Outdoor °C** and press Enter. This is required. Use a cold
-   temperature to look at heating and a hot one to look at cooling. **Heating to °C** (default 20) and
+3. Under **1. Weather and comfort**, type **Outdoor design temperature °C** and press Enter. This is
+   required. Use a cold temperature to look at heating and a hot one to look at cooling. The top of the
+   tab shows it with the totals, and warns while people or equipment heat is missing. **Heating to °C** (default 20) and
    **Cooling to °C** (default 24) are the indoor temperatures you want.
-4. Under **2. The building**, choose **Insulation**: **Uninsulated**, **Average insulation** or
-   **Well insulated**. **Air leaks per hour** is 0.5 unless you change it.
+4. Under **2. The building**, choose **Insulation**: **Uninsulated**, **Slightly below
+   average**, **Average insulation** or **Well insulated**. Choose **Air leakage**: **Tight** (0.2 air
+   changes per hour), **Average** (0.5, the default), **Somewhat leaky** (0.7), **Very leaky** (1.0) or
+   **Custom**. These are rules of thumb, not a test of your home. Tick **Manufactured home or raised
+   floor** if there is outdoor air under the floor. The flow simulation uses the same three choices.
 
    ![A new scenario with the weather, building and room fields](images/energy/hvac-inputs-empty.png)
 
-5. Under **3. Rooms**, type **People**, **Lighting W**, **Equipment W** and **Servers W** where you know
-   them. A server's watts set on the drawing are counted even though its **Servers W** box stays empty
-   (on the sample plan, 200 W in the office). Type a number there only to replace it.
+5. Under **3. Rooms**, type **People**, **Other equipment W**, **Lighting W** and **Servers W**, and 0
+   where there is none. Drawn things that state watts are already counted, and a drawn server that
+   states none counts 200 W (assumed), as in the flow simulation. Type **Servers W** only to replace the
+   drawn servers' figure.
 6. Under **4. Equipment**, type **Capacity BTU/h** and **Airflow CFM** from the data sheets.
 
    ![Room loads and the capacity of a split unit filled in](images/energy/hvac-rooms-equipment.png)
@@ -160,11 +165,22 @@ no levels, the estimate assumed 2,400 mm although the walls were 2,700 mm high. 
 
 ### Read the results
 
+The top of the tab gives the outdoor design temperature, the cooling load, the heat loss and the installed
+cooling of the whole building, and says which rooms still have no people or equipment heat.
+
+![The totals at the top of the HVAC estimate tab, with a warning that two rooms have no people or equipment heat](images/energy/hvac-totals.png)
+
 ![Sources of the inputs, followed by heat loss and cooling load per room](images/energy/hvac-sources.png)
 
 - **Heat loss** and **Cooling load** are given per room in BTU/h and watts.
-- **≥** means at least this much: something was not given, so the real figure is higher.
+- **≥** means at least this much: something was not given, so the real figure is higher. An enclosed space
+  with no room name is left out too, and **Assumptions and what is left out** says how many there are.
 - **Heating** and **Cooling** say **Enough**, **Short** or **Cannot tell**. Point at a word to see why.
+- **Units against their rooms** sets each room unit against the load of the room it stands in, and a
+  central unit against the rooms with supply vents. Air carried through open doors is not counted.
+
+  ![The results per room and the table of units against their rooms](images/energy/hvac-results.png)
+
 - **Whole building** adds up all equipment. It can say **Enough** while single rooms say **Short**.
 - Click **Assumptions and what is left out** to see what the figures rest on. These notes are in English.
 

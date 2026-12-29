@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { FlowViewOptions } from '../options'
 import { KINDS } from '../colors'
 import { SAMPLE, type FieldTextures } from './field'
-import { ACROSS, EMITTED, emittersOf, MAX_EMITTERS, MAX_SINKS, ParticleCpu, sinksOf, substepsFor, type Emitter, type Sink } from './particleCpu'
+import { ACROSS, EMITTED, emittersOf, MAX_EMITTERS, MAX_SINKS, ParticleCpu, sinksOf, substepsFor, turnedEmitters, type Emitter, type Sink } from './particleCpu'
 import type { FlowLayer, FlowLayerData } from './types'
 
 /*
@@ -61,6 +61,13 @@ const ADVECT = /* glsl */ `
     return (cell + 0.02 + 0.96 * vec3(random(), random(), random())) * uCell;
   }
 
+  // Somewhere in the air: a cell by the walls reaches into them, so it is asked again.
+  vec3 inAir() {
+    vec3 p = anywhere();
+    for (int i = 0; i < 8; i++) if (walled(p)) p = anywhere();
+    return p;
+  }
+
   vec3 born() {
     if (uEmitCount > 0 && random() < ${EMITTED}) {
       float pick = random();
@@ -75,24 +82,7 @@ const ADVECT = /* glsl */ `
       vec3 q = uEmitC[e].xyz + uEmitU[e].xyz * a + uEmitV[e].xyz * b;
       if (!solidAt(q)) return q;
     }
-    return anywhere();
-  }
-
-  // Every cell the step goes through, face to face, so that none passes between two solid cells that
-  // touch at an edge (a slanting wall, a junction). A step is half a cell at most: a face an axis.
-  bool open(vec3 p, vec3 d) {
-    vec3 a = floor(p / uCell), b = floor((p + d) / uCell);
-    bvec3 crossing = notEqual(a, b);
-    vec3 t = mix(vec3(2.0), (max(a, b) * uCell - p) / mix(vec3(1.0), d, crossing), crossing);
-    vec3 c = a;
-    for (int n = 0; n < 3; n++) {
-      int axis = t.x <= t.y && t.x <= t.z ? 0 : t.y <= t.z ? 1 : 2;
-      if (t[axis] > 1.5) break;
-      c[axis] = b[axis];
-      if (solidAt((c + 0.5) * uCell)) return false;
-      t[axis] = 2.0;
-    }
-    return !solidAt(p + d);
+    return inAir();
   }
 
   // Born within the step, not at its start: those born together do not travel as one sheet.
@@ -124,7 +114,7 @@ const ADVECT = /* glsl */ `
     // At the start they are spread through the air, their ages over the whole of each life: born at
     // the supplies all at once, a quarter of them would travel as one crowd.
     if (uReset > 0.5) {
-      gl_FragColor = vec4(anywhere(), uTime - random() * life);
+      gl_FragColor = vec4(inAir(), uTime - random() * life);
       return;
     }
     vec3 p = state.xyz;
@@ -195,16 +185,22 @@ const TRACE = /* glsl */ `
 
 const TAIL_VERTEX = /* glsl */ `
   ${TRACE}
-  attribute vec2 aCorner;
+  // The piece of the tail (from the record before it in time), which of its two ends, which side.
+  attribute vec3 aCorner;
   varying float vValue, vAlpha, vSide, vDepth;
   void main() {
-    int i = gl_InstanceID, k = int(aCorner.x);
+    int i = gl_InstanceID, piece = int(aCorner.x), k = piece + int(aCorner.y);
     vec4 head = past(i, 0);
-    vec4 here = past(i, k);
-    // A record from before it was born is another life's: the tail ends at the last of its own.
-    for (int n = 0; n < 24 && k > 0 && here.w != head.w; n++) here = past(i, --k);
-    int last = uSlots;
-    vec4 next = k < last ? past(i, k + 1) : here;
+    vec4 near = past(i, piece), far = past(i, piece + 1);
+    // A record from before it was born is another life's: the tail ends at the last of its own. And a
+    // straight piece that would cut through a wall or the corner of one is left out, both its ends.
+    if (far.w != head.w || !clearChord(near.xyz, far.xyz)) {
+      vValue = vAlpha = vSide = vDepth = 0.0;
+      gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      return;
+    }
+    vec4 here = k == piece ? near : far;
+    vec4 next = k < uSlots ? past(i, k + 1) : here;
     vec4 before = k > 0 ? past(i, k - 1) : here;
     if (next.w != head.w) next = here;
     vec3 along = before.xyz - next.xyz;
@@ -213,13 +209,13 @@ const TAIL_VERTEX = /* glsl */ `
     vec4 ahead = projectionMatrix * (mv + vec4(normalize(mat3(modelViewMatrix) * along.xzy + vec3(1e-9)) * 0.01, 0.0));
     vec2 dir = normalize((ahead.xy / ahead.w - clip.xy / clip.w) * uViewport + vec2(1e-6));
     // How far along the tail asked for: it may be shorter than the records kept.
-    float t = min(1.0, aCorner.x / uTail);
+    float t = min(1.0, float(k) / uTail);
     float width = uSize1 * uRatio * mix(0.9, 0.3, t);
-    clip.xy += vec2(-dir.y, dir.x) * aCorner.y * width / uViewport * clip.w;
+    clip.xy += vec2(-dir.y, dir.x) * aCorner.z * width / uViewport * clip.w;
     gl_Position = clip;
     vValue = shade(here.xyz);
     vAlpha = uOpacity * fade(i, head.w) * pow(1.0 - t, 1.4) * shownAt(here.xyz);
-    vSide = aCorner.y;
+    vSide = aCorner.z;
     vDepth = -mv.z - uFocus;
   }
 `
@@ -282,6 +278,8 @@ export class ParticleLayer implements FlowLayer {
   private buffers: Buffers | null = null
   private options: FlowViewOptions | null = null
   private emitters: Emitter[] = []
+  /** Seconds into the sweeping of the oscillating fans. */
+  private swung = 0
   private sinks: Sink[] = []
   private time = 0
   private since = 0
@@ -381,16 +379,28 @@ export class ParticleLayer implements FlowLayer {
     this.headPoints!.geometry.setDrawRange(0, shown)
   }
 
-  setData({ setup, field, centre }: FlowLayerData): void {
-    this.emitters = emittersOf(setup, field)
-    this.sinks = sinksOf(setup, field)
+  /** Turns what oscillating fans give off to where their heads are, `timeS` into their sweeping. */
+  swing(timeS: number): void {
+    this.swung = timeS
+    if (this.emitters.some((e) => e.sweep)) this.aim()
+  }
+
+  private aim(): void {
+    const emitters = turnedEmitters(this.emitters, this.swung)
     const u = this.advect.uniforms
-    u.uEmitCount.value = this.emitters.length
-    this.emitters.forEach((e, i) => {
+    u.uEmitCount.value = emitters.length
+    emitters.forEach((e, i) => {
       u.uEmitC.value[i].set(...e.c, e.upTo)
       u.uEmitU.value[i].set(...e.u, e.disc ? 1 : 0)
       u.uEmitV.value[i].set(...e.v, 0)
     })
+    this.buffers?.cpu?.sim.aim(emitters)
+  }
+
+  setData({ setup, field, centre }: FlowLayerData): void {
+    this.emitters = emittersOf(setup, field)
+    this.sinks = sinksOf(setup, field)
+    const u = this.advect.uniforms
     u.uSinkCount.value = this.sinks.length
     this.sinks.forEach((s, i) => {
       u.uSinkC.value[i].set(...s.c, s.deep)
@@ -400,7 +410,8 @@ export class ParticleLayer implements FlowLayer {
     })
     this.trace.uOffset.value.set((field.originMm.x - centre.x) / 1000, (field.originMm.y - centre.y) / 1000)
     this.trace.uBase.value = field.originMm.z / 1000
-    this.buffers?.cpu?.sim.setAir(field, this.emitters, this.sinks, this.textures.cells, this.textures.cellCount)
+    this.buffers?.cpu?.sim.setAir(field, this.emitters, this.sinks, this.textures.cells, this.textures.cellCount, this.textures.walled)
+    this.aim()
   }
 
   setOptions(options: FlowViewOptions): void {
@@ -430,19 +441,20 @@ export class ParticleLayer implements FlowLayer {
     else {
       const sim = new ParticleCpu(asked, rows, slots)
       cpu = { sim, state: floats(sim.state), history: floats(sim.history) }
-      sim.setAir(this.textures.field!, this.emitters, this.sinks, this.textures.cells, this.textures.cellCount)
+      sim.setAir(this.textures.field!, turnedEmitters(this.emitters, this.swung), this.sinks, this.textures.cells, this.textures.cellCount, this.textures.walled)
     }
     this.buffers = { count: asked, rows, slots, gpu, cpu }
     const tail = new THREE.InstancedBufferGeometry()
     const corners: number[] = []
     const index: number[] = []
-    for (let k = 0; k <= slots; k++) {
-      corners.push(k, -1, k, 1)
-      if (k < slots) index.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2)
+    // Each piece has vertices of its own, so that it can be left out whole.
+    for (let k = 0; k < slots; k++) {
+      corners.push(k, 0, -1, k, 0, 1, k, 1, -1, k, 1, 1)
+      index.push(k * 4, k * 4 + 1, k * 4 + 2, k * 4 + 1, k * 4 + 3, k * 4 + 2)
     }
-    tail.setAttribute('aCorner', new THREE.Float32BufferAttribute(corners, 2))
+    tail.setAttribute('aCorner', new THREE.Float32BufferAttribute(corners, 3))
     // three reads the number of vertices from `position`, which the shader does not use.
-    tail.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array((slots + 1) * 6), 3))
+    tail.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(slots * 12), 3))
     tail.setIndex(index)
     this.tailMesh = new THREE.Mesh(tail, this.tail)
     const points = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(asked * 3), 3))
@@ -541,6 +553,21 @@ export class ParticleLayer implements FlowLayer {
     this.trace.uTail.value = Math.max(0.001, Math.min(b.slots, this.options!.particles.trailS / Math.max(0.001, this.step)))
     this.trace.uTime.value = this.time
     this.trace.uKind.value = KINDS.indexOf(this.options!.colourBy)
+  }
+
+  /** Where every particle is and was, read back from the card: for `straying`. Null before any is drawn. */
+  read(): { state: Float32Array; history: Float32Array; count: number; rows: number; slots: number; head: number } | null {
+    const b = this.buffers
+    if (!b) return null
+    const { rows, slots } = b
+    const head = this.head
+    const count = Math.floor(b.count * this.share)
+    if (b.cpu) return { state: b.cpu.sim.state, history: b.cpu.sim.history, count, rows, slots, head }
+    const state = new Float32Array(ACROSS * rows * 4)
+    const history = new Float32Array(ACROSS * rows * slots * 4)
+    this.renderer.readRenderTargetPixels(b.gpu!.states[this.now], 0, 0, ACROSS, rows, state)
+    this.renderer.readRenderTargetPixels(b.gpu!.history, 0, 0, ACROSS, rows * slots, history)
+    return { state, history, count, rows, slots, head }
   }
 
   private release(): void {

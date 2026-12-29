@@ -162,7 +162,7 @@ test('HVAC estimate: inputs, results, comparison and scenario files', async ({ p
   await shot(page, 'hvac-start')
   await window_(page).getByRole('button', { name: 'Start an estimate' }).click()
   await expect(window_(page)).toContainText('Missing: Outdoor temperature')
-  const outdoor = window_(page).getByLabel('Outdoor °C')
+  const outdoor = window_(page).getByLabel('Outdoor design temperature °C')
   await outdoor.fill('-5')
   await outdoor.press('Enter')
   const people = window_(page).getByLabel('Office: People')

@@ -255,6 +255,8 @@ export interface HaAttributes {
   percentage?: number
   /** A fan's: 'forward' or 'reverse'. */
   direction?: string
+  /** A fan's: whether its head is swinging. */
+  oscillating?: boolean
 }
 
 const NUMBER_ATTRIBUTES = ['current_temperature', 'temperature', 'current_humidity', 'humidity', 'percentage'] as const
@@ -270,6 +272,7 @@ function haAttributes(a: Record<string, unknown>): HaAttributes | undefined {
     const v = text(a[key])
     if (v !== null) out[key] = v
   }
+  if (typeof a.oscillating === 'boolean') out.oscillating = a.oscillating
   return Object.keys(out).length ? out : undefined
 }
 

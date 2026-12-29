@@ -1,4 +1,4 @@
-import { validateFlowSetup, type FlowFan, type FlowHeat, type FlowOpening, type FlowSetup } from '@opencalque/homeos/airflow'
+import { aimJet, anglesOf, validateFlowSetup, type FlowFan, type FlowHeat, type FlowOpening, type FlowSetup } from '@opencalque/homeos/airflow'
 import type { CfdOpening, CfdRoomInput, CfdWall } from '@opencalque/homeos/cfd'
 
 /* Where the things of a flow setup stand, as a person says it (on a wall, on the ceiling), and what a new one starts as. */
@@ -69,9 +69,11 @@ export interface Placement {
   downDeg: number
 }
 
-export function placementOf(setup: FlowSetup, opening: Pick<FlowOpening, 'centreMm' | 'normal'>): Placement {
-  const { centreMm: c, normal: n } = opening
-  const downDeg = Math.round((Math.asin(Math.max(-1, Math.min(1, -n.z))) * 180) / Math.PI)
+export function placementOf(setup: FlowSetup, opening: Pick<FlowOpening, 'centreMm' | 'normal' | 'louvres'>): Placement {
+  const { centreMm: c } = opening
+  const downDeg = Math.round((Math.asin(Math.max(-1, Math.min(1, -opening.normal.z))) * 180) / Math.PI)
+  // Where it is goes by the way its grille faces, not by where its louvres send the air.
+  const n = opening.louvres?.facing ?? opening.normal
   if (n.z < -0.9) return { surface: 'ceiling', alongMm: 0, downDeg: 0 }
   if (n.z > 0.9) return { surface: 'floor', alongMm: 0, downDeg: 0 }
   const flat = Math.hypot(n.x, n.y)
@@ -98,7 +100,8 @@ export function place(setup: FlowSetup, opening: FlowOpening, change: Partial<Pl
   if (next.surface === 'ceiling' || next.surface === 'floor') {
     const ceiling = next.surface === 'ceiling'
     const from = now.surface === next.surface ? c : insidePoint(setup)
-    return { ...opening, centreMm: { x: change.xMm ?? from.x, y: change.yMm ?? from.y, z: ceiling ? setup.heightMm : 0 }, normal: { x: 0, y: 0, z: ceiling ? -1 : 1 } }
+    const { louvres: _, ...plain } = opening
+    return { ...plain, centreMm: { x: change.xMm ?? from.x, y: change.yMm ?? from.y, z: ceiling ? setup.heightMm : 0 }, normal: { x: 0, y: 0, z: ceiling ? -1 : 1 } }
   }
   const walls = wallsOf(setup.outline)
   const wall = walls[next.surface] ?? walls[0]
@@ -109,11 +112,13 @@ export function place(setup: FlowSetup, opening: FlowOpening, change: Partial<Pl
   const upMm = change.upMm ?? (onWall ? c.z : Math.max(0, setup.heightMm - 300))
   const down = ((opening.kind === 'supply' ? next.downDeg : 0) * Math.PI) / 180
   const tidy = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v)
-  return {
-    ...opening,
-    centreMm: { x: Math.round(wall.a.x + wall.along.x * along), y: Math.round(wall.a.y + wall.along.y * along), z: Math.max(opening.heightMm / 2, Math.min(setup.heightMm - opening.heightMm / 2, upMm)) },
-    normal: { x: tidy(wall.normal.x * Math.cos(down)), y: tidy(wall.normal.y * Math.cos(down)), z: tidy(-Math.sin(down)) },
+  const centreMm = { x: Math.round(wall.a.x + wall.along.x * along), y: Math.round(wall.a.y + wall.along.y * along), z: Math.max(opening.heightMm / 2, Math.min(setup.heightMm - opening.heightMm / 2, upMm)) }
+  if (opening.louvres) {
+    // Its louvres go along, turned as they were to the wall it was on.
+    const louvres = { facing: { x: tidy(wall.normal.x), y: tidy(wall.normal.y), z: 0 }, up: { x: 0, y: 0, z: 1 }, side: { x: tidy(wall.normal.y), y: tidy(-wall.normal.x), z: 0 } }
+    return { ...opening, centreMm, louvres, normal: aimJet(louvres, opening.kind === 'supply' ? next.downDeg : 0, anglesOf(opening).panDeg) }
   }
+  return { ...opening, centreMm, normal: { x: tidy(wall.normal.x * Math.cos(down)), y: tidy(wall.normal.y * Math.cos(down)), z: tidy(-Math.sin(down)) } }
 }
 
 /** A new height of the room: what hangs from the ceiling goes with it. */

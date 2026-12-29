@@ -1,5 +1,6 @@
 import { childrenOf, componentsOf, leavesOf, levelsOn, pagesOf, rootOf } from './document'
 import { add, applyTransform, dist, scale, type Vec2 } from './geometry'
+import { rackContents } from './racks'
 import type { Registry } from './registry'
 import { GAP, roomAt } from './rooms'
 import type { Document, Node, NodeOf } from './schema'
@@ -28,6 +29,7 @@ export type ProblemKind =
   | 'wall-too-tall'
   | 'object-too-high'
   | 'ceiling-above-slab'
+  | 'rack-overlap'
 
 export interface DrawingProblem {
   kind: ProblemKind
@@ -353,10 +355,32 @@ export function checkDrawing(doc: Document, registry: Registry, roots?: Iterable
     const openings = leaves.filter((node): node is NodeOf<'parametric'> => openingSpan(node, registry) !== null)
     openingProblems(doc, openings, index.walls, registry).forEach(keep)
     for (const node of leaves) keep(fixedOffWall(doc, node, registry))
+    rackOverlaps(doc, leaves, registry).forEach(keep)
     outOfScale(doc, leaves).forEach(keep)
     ceilingsAboveSlab(doc, id, leaves).forEach(keep)
   }
   return unlessAccepted(doc, [...found.values()], all)
+}
+
+/** Two things in the same units of a rack (a `rackU` typed over another): they cannot both be there. */
+function rackOverlaps(doc: Document, leaves: Node[], registry: Registry): DrawingProblem[] {
+  return leaves.flatMap((rack) => {
+    if (rack.type !== 'parametric' || !registry.parametric.get(rack.kind)?.rack) return []
+    const held = rackContents(doc, rack, registry)
+    return held.flatMap((one, i) =>
+      held.slice(i + 1).flatMap((other): DrawingProblem[] =>
+        other.u < one.u + one.size
+          ? [{
+              kind: 'rack-overlap',
+              message: `The ${one.node.kind} ${named(one.node)} and the ${other.node.kind} ${named(other.node)} are both in unit ${other.u} of rack ${named(rack)}: give one of them a free "rackU".`,
+              nodes: [one.node.id, other.node.id].sort(),
+              at: { x: rack.x, y: rack.y },
+              lengths: { unit: other.u },
+            }]
+          : [],
+      ),
+    )
+  })
 }
 
 /**

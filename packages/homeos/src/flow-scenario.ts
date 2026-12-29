@@ -6,6 +6,8 @@
  * (each naming its device in `deviceId`), so that a device that is off is left out here, and one
  * that was never in the model cannot be switched on. Every figure assumed is said in `notes`.
  */
+import { aimJet, anglesOf, LOUVRE_MOST, louvresOf } from './airflow'
+import { FAN_KINDS, outletM2 } from './fans'
 import type { FlowDevice, FlowModel, FlowOpening, FlowScenario, FlowSetup } from './flow-types'
 import { DEFAULTS, ENVELOPE_PRESETS, type Scenario } from './scenario'
 
@@ -25,9 +27,25 @@ type Field = keyof FlowDevice['basis']
 /** Where each overridden value of each device came from; `entered` where not said. */
 export type FlowOverrideBasis = Record<string, FlowDevice['basis']>
 
-const FIELDS: Field[] = ['on', 'mode', 'capacityBtuh', 'airflowCfm', 'watts', 'cop', 'fanPct', 'direction']
+const FIELDS: Field[] = ['on', 'mode', 'capacityBtuh', 'airflowCfm', 'watts', 'cop', 'fanPct', 'direction', 'tiltDeg', 'panDeg', 'oscillate', 'sweepDeg']
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 const deviceOf = (e: { id: string; deviceId?: string }) => e.deviceId ?? e.id.replace(/:return$/, '')
+
+/**
+ * The building as the flow takes it from the HVAC scenario, the same as the estimate takes it:
+ * insulation, a raised floor and air leakage, with the estimate's defaults where nothing is said.
+ */
+export function buildingOf(scenario?: Scenario): Pick<FlowScenario, 'wallU' | 'roofU' | 'floorU' | 'ceilingExposed' | 'leakAch'> {
+  const envelope = scenario?.envelope
+  const preset = ENVELOPE_PRESETS[envelope?.preset ?? DEFAULTS.preset]
+  return {
+    wallU: envelope?.wallU ?? preset.wallU,
+    roofU: envelope?.roofU ?? preset.roofU,
+    ...((envelope?.floorExposed ?? DEFAULTS.floorExposed) ? { floorU: envelope?.floorU ?? preset.floorU } : {}),
+    ...(envelope?.ceilingExposed !== undefined ? { ceilingExposed: envelope.ceilingExposed } : {}),
+    leakAch: scenario?.infiltrationAch ?? DEFAULTS.infiltrationAch,
+  }
+}
 
 /**
  * The HVAC scenario's own say on doors, equipment and the weather, under its `flow`, which wins.
@@ -42,9 +60,8 @@ export function flowScenarioOf(scenario: Scenario): FlowScenario {
   for (const [id, o] of Object.entries(flow.devices ?? {})) devices[id] = { ...devices[id], ...o }
   const out: FlowScenario = { ...flow, devices, doors: { ...scenario.openings, ...flow.doors } }
   if (out.outdoorC === undefined && scenario.outdoor?.tempC !== undefined) out.outdoorC = scenario.outdoor.tempC
-  const wallU = scenario.envelope?.wallU ?? (scenario.envelope?.preset ? ENVELOPE_PRESETS[scenario.envelope.preset].wallU : undefined)
-  if (out.wallU === undefined && wallU !== undefined) out.wallU = wallU
-  return out
+  // Only what the scenario says something of: a flow of its own keeps what it says.
+  return scenario.envelope || scenario.infiltrationAch !== undefined ? { ...buildingOf(scenario), ...out } : out
 }
 
 /** What the preset and the season say of a device, before anything said of it by name. */
@@ -57,7 +74,8 @@ function presetOf(device: FlowDevice, scenario: FlowScenario, forced: boolean): 
     if (device.role === 'heater') out.on = preset === 'heating'
   }
   if (preset === 'passive' && (air || device.role === 'fan' || (device.role === 'heater' && forced))) out.on = false
-  if (season && device.role === 'fan') out.direction = season === 'summer' ? 'down' : 'up'
+  // The season turns a ceiling fan round; a room fan blows where it faces all year.
+  if (season && device.role === 'fan' && !FAN_KINDS[device.kind]) out.direction = season === 'summer' ? 'down' : 'up'
   return out
 }
 
@@ -82,6 +100,21 @@ export function applyFlowScenario(model: FlowModel, scenario: FlowScenario, basi
       notes.push(`Outer walls pass ${wallU} W/m²K to ${scenario.outdoorC.toFixed(1)} °C outside${scenario.wallU === undefined ? ' (assumed: average insulation, not measured)' : ''}`)
     } else notes.push('The outdoor temperature has no effect: this model has no wall with a U-value')
   }
+  const out = scenario.outdoorC
+  if (out !== undefined) {
+    if (scenario.floorU !== undefined) {
+      setup.floorBeyond = { uWm2K: scenario.floorU, outsideC: out }
+      notes.push(`Raised floor passes ${scenario.floorU} W/m²K to air at ${out.toFixed(1)} C under it (assumed: the crawl space is as warm or cold as outdoors)`)
+    }
+    if (scenario.roofU !== undefined && (scenario.ceilingExposed ?? setup.underSky)) {
+      setup.ceilingBeyond = { uWm2K: scenario.roofU, outsideC: out }
+      notes.push(`Ceiling passes ${scenario.roofU} W/m²K to ${out.toFixed(1)} C above it (assumed: no hotter attic or sunlit roof)`)
+    }
+    if (scenario.leakAch) {
+      setup.leak = { ach: scenario.leakAch, outsideC: out }
+      notes.push(`Air leakage: ${scenario.leakAch} air changes an hour with air at ${out.toFixed(1)} C, as heat gained or lost in every space; draughts themselves are not worked out`)
+    }
+  } else if (scenario.leakAch) notes.push('Air leakage and insulation need an outdoor temperature: without one they have no effect')
   if (setup.doorways) for (const door of setup.doorways) door.open = scenario.doors?.[door.id] ? scenario.doors[door.id] === 'open' : door.open
   else if (scenario.doors && Object.keys(scenario.doors).length) notes.push('Doors have no effect: only one room is modelled, with its doors shut')
 
@@ -146,7 +179,9 @@ export function applyFlowScenario(model: FlowModel, scenario: FlowScenario, basi
     const has = own.openings.length + own.fans.length + own.heat.length > 0
     if (d.on && !base.on && !has && d.role !== 'central') notes.push(`${d.name}: cannot be switched on here, the model has nothing for it`)
     if (!d.on || (d.fanPct === 0 && (own.fans.length || own.openings.length))) {
-      gone.add(d.id)
+      // A room fan switched off stays where it stands, seen and not blowing.
+      if (FAN_KINDS[d.kind]) for (const fan of setup.fans.filter((f) => deviceOf(f) === d.id)) fan.off = true
+      else gone.add(d.id)
       continue
     }
     const speed = (d.fanPct ?? 100) / (base.fanPct || 100)
@@ -155,19 +190,40 @@ export function applyFlowScenario(model: FlowModel, scenario: FlowScenario, basi
     const wattsChanged = d.watts !== base.watts
 
     for (const fan of setup.fans.filter((f) => deviceOf(f) === d.id)) {
-      const area = Math.PI * (fan.radiusMm / 1000) ** 2
+      const area = outletM2(fan)
       let at = fan.speedMs
       if (cfmChanged) at = base.airflowCfm ? at * (d.airflowCfm! / base.airflowCfm) : (d.airflowCfm! * M3S_PER_CFM) / area
+      if (fan.style) {
+        // An airflow said of a room fan is what it moves, at whatever speed it is now on.
+        fan.speedMs = clamp(cfmChanged ? (d.airflowCfm! * M3S_PER_CFM) / area : at * speed, 0, 15)
+        delete fan.off
+        if (speed !== 1 && !cfmChanged && d.airflowCfm !== undefined) {
+          d.airflowCfm = Math.round(d.airflowCfm * speed)
+          d.basis.airflowCfm = 'derived'
+        }
+        if (fan.style !== 'box') {
+          const sweep = d.oscillate ? clamp(d.sweepDeg ?? 0, 0, 150) : 0
+          if (sweep) fan.sweepDeg = sweep
+          else delete fan.sweepDeg
+        }
+        continue
+      }
       fan.speedMs = clamp(at * speed, 0, 8)
       if (d.direction) fan.direction = { ...fan.direction, z: (d.direction === 'down' ? -1 : 1) * Math.abs(fan.direction.z) }
     }
 
     const blowing = setup.openings.filter((o) => o.kind === 'supply' && deviceOf(o) === d.id)
+    if (blowing.some((o) => o.gear)) {
+      // Its own fans and its own heat: no unit, so no mode, capacity or supply temperature.
+      for (const o of blowing) giveOff(o, d, scenario.devices?.[d.id]?.airflowCfm)
+      if (wattsChanged && d.watts !== undefined) notes.push(`${d.name}: ${Math.round(d.watts)} W of heat into the air it blows`)
+      continue
+    }
     const drawn = blowing.reduce((sum, o) => sum + o.flowM3s, 0)
     for (const o of blowing) {
       const share = drawn > 0 ? o.flowM3s / drawn : 1 / blowing.length
       o.flowM3s = clamp((cfmChanged ? d.airflowCfm! * M3S_PER_CFM * share : o.flowM3s) * speed, 0, 5)
-      if (d.tiltDeg !== undefined && d.tiltDeg !== base.tiltDeg) tilt(o, d, notes)
+      if (d.tiltDeg !== base.tiltDeg || d.panDeg !== base.panDeg) aim(o, d, base, notes)
       const was = base.mode ?? (o.sensibleW !== undefined ? (o.sensibleW > 0 ? 'heating' : 'cooling') : o.temperatureC > setup.initialTemperatureC ? 'heating' : 'cooling')
       const mode = d.role === 'heater' ? 'heating' : (d.mode ?? was)
       // A change of airflow changes nothing here: a `sensibleW` already says what the unit puts out.
@@ -189,18 +245,26 @@ export function applyFlowScenario(model: FlowModel, scenario: FlowScenario, basi
       }
     }
 
-    const boxes = setup.heat.filter((h) => deviceOf(h) === d.id)
+    const boxes = setup.heat.filter((h) => deviceOf(h) === d.id && h.condenserW === undefined)
     const watts = wattsChanged && d.watts !== undefined ? d.watts : d.role === 'heater' && capacityChanged && d.capacityBtuh !== undefined ? d.capacityBtuh * W_PER_BTUH : undefined
     // A heater that blows gives its heat to its air, not to a box as well.
     if (watts !== undefined) for (const h of boxes) h.watts = clamp(watts / boxes.length, 0, 20000)
+
+    // A condenser indoors gives off what the unit now takes out of the air, and what it draws.
+    for (const h of setup.heat.filter((h) => deviceOf(h) === d.id && h.condenserW !== undefined)) {
+      // One with no outlet here (its cooled side is outdoors, or in a room not solved) takes what it did.
+      const taken = blowing.length ? blowing.reduce((sum, o) => sum - (o.sensibleW ?? FLOW_RHO_CP * o.flowM3s * (o.temperatureC - setup.initialTemperatureC)), 0) : h.watts - h.condenserW!
+      h.watts = clamp(taken + (wattsChanged && d.watts !== undefined ? d.watts : h.condenserW!), -20000, 20000)
+    }
   }
 
   const kept = (e: { id: string; deviceId?: string }) => !gone.has(deviceOf(e))
   setup.fans = setup.fans.filter(kept)
   setup.heat = setup.heat.filter(kept)
   const openings = setup.openings.filter(kept)
-  if (openings.some((o) => o.kind === 'supply') && !openings.some((o) => o.kind === 'return')) {
-    const way = setup.openings.find((o) => o.kind === 'return')
+  // The fans of equipment draw what they blow: they neither need a way out nor give one.
+  if (openings.some((o) => o.kind === 'supply' && !o.gear) && !openings.some((o) => o.kind === 'return' && !o.gear)) {
+    const way = setup.openings.find((o) => o.kind === 'return' && !o.gear)
     if (way) {
       openings.push(way)
       notes.push(`${way.name}: left open, or the supplied air would have no way out`)
@@ -220,14 +284,34 @@ function returnFor(setup: FlowSetup, id: string, supply: FlowOpening): string | 
   return (returns.find((r) => deviceOf(r) === id) ?? returns.find((r) => !units.has(deviceOf(r))) ?? returns[0])?.id
 }
 
-function tilt(o: FlowOpening, d: FlowDevice, notes: string[]) {
-  const flat = Math.hypot(o.normal.x, o.normal.y)
-  if (flat < 1e-6) {
+/** Turns a supply's jet as its device's louvres are now set; what was not changed stays as it is. */
+function aim(o: FlowOpening, d: FlowDevice, base: FlowDevice, notes: string[]) {
+  const louvres = louvresOf(o)
+  if (!louvres) {
     notes.push(`${d.name}: blows straight up or down, so its tilt has no effect`)
     return
   }
-  const a = (clamp(d.tiltDeg!, -80, 80) * Math.PI) / 180
-  o.normal = { x: (o.normal.x / flat) * Math.cos(a), y: (o.normal.y / flat) * Math.cos(a), z: -Math.sin(a) }
+  const was = anglesOf(o)
+  const tiltDeg = d.tiltDeg !== undefined && d.tiltDeg !== base.tiltDeg ? d.tiltDeg : was.tiltDeg
+  const panDeg = d.panDeg !== undefined && d.panDeg !== base.panDeg ? d.panDeg : was.panDeg
+  if (Math.abs(tiltDeg) > LOUVRE_MOST || Math.abs(panDeg) > LOUVRE_MOST) notes.push(`${d.name}: louvres turn air no further than ${LOUVRE_MOST} degrees here (assumed)`)
+  o.louvres = louvres
+  o.normal = aimJet(louvres, tiltDeg, panDeg)
+}
+
+/** The fans of a piece of equipment under its watts, and the airflow asked of it by name. */
+function giveOff(o: FlowOpening, d: FlowDevice, asked: number | undefined) {
+  const watts = d.watts ?? 0
+  const rise = o.gear!.riseK
+  // With no airflow stated, its fans follow its heat.
+  const cfm = asked ?? (rise ? watts / (FLOW_RHO_CP * rise) / M3S_PER_CFM : (d.airflowCfm ?? 0))
+  o.flowM3s = clamp(cfm * M3S_PER_CFM, 0, Math.min(5, (20 * o.widthMm * o.heightMm) / 1e6))
+  o.sensibleW = clamp(watts, 0, 1e5)
+  if (asked !== undefined) o.gear = {}
+  else if (rise) {
+    if (cfm) d.airflowCfm = cfm
+    else delete d.airflowCfm
+  }
 }
 
 export interface FlowPower {

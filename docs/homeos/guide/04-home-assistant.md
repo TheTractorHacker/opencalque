@@ -65,7 +65,7 @@ If it fails:
 
 5. Press **Sync now**. When it finishes, the app says how many new readings there are. A **Cancel** button is shown while it runs. If you cancel, you see "Cancelled. Nothing was added."
 
-   ![The message 918 new readings below Sync now](images/desktop/ha-synced.png)
+   ![The message 910 new readings below Sync now](images/desktop/ha-synced.png)
 
 Syncing the same days again adds only what is new ("0 new readings" if nothing is).
 

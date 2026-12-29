@@ -10,7 +10,7 @@ import type { FlowScenario } from './flow-types'
 export const SCENARIO_KIND = 'homeos.hvac-scenario'
 export const SCENARIO_VERSION = 1
 
-export type EnvelopePreset = 'poor' | 'average' | 'good'
+export type EnvelopePreset = 'poor' | 'below' | 'average' | 'good'
 export type HvacMode = 'heating' | 'cooling' | 'both'
 
 export interface UValues {
@@ -24,16 +24,25 @@ export interface UValues {
 /** Rough U-values in W/m²K. Defaults for when nothing is known of the building, never measurements. */
 export const ENVELOPE_PRESETS: Record<EnvelopePreset, UValues & { label: string }> = {
   poor: { label: 'Uninsulated (default assumption, not measured)', wallU: 2, windowU: 5.7, doorU: 3, roofU: 2, floorU: 1.5 },
+  below: { label: 'Slightly below average (default assumption, not measured)', wallU: 0.8, windowU: 3.5, doorU: 2.3, roofU: 0.55, floorU: 0.8 },
   average: { label: 'Average insulation (default assumption, not measured)', wallU: 0.5, windowU: 2.8, doorU: 2, roofU: 0.35, floorU: 0.5 },
   good: { label: 'Well insulated (default assumption, not measured)', wallU: 0.25, windowU: 1.4, doorU: 1.2, roofU: 0.18, floorU: 0.25 },
 }
+
+/**
+ * Air leakage as a person can tell it, in air changes per hour of the whole volume with outdoor
+ * air. Rules of thumb, not a blower-door test; any other figure is stored as it is given.
+ */
+export const AIR_LEAKAGE = { tight: 0.2, average: 0.5, leaky: 0.7, veryLeaky: 1 } as const
+export type AirLeakage = keyof typeof AIR_LEAKAGE
+export const leakageOf = (ach: number): AirLeakage | 'custom' => (Object.keys(AIR_LEAKAGE) as AirLeakage[]).find((k) => AIR_LEAKAGE[k] === ach) ?? 'custom'
 
 export const DEFAULTS = {
   heatingC: 20,
   coolingC: 24,
   ceilingHeightMm: 2400,
   preset: 'average' as EnvelopePreset,
-  infiltrationAch: 0.5,
+  infiltrationAch: AIR_LEAKAGE.average as number,
   solarWPerM2: 150,
   sensibleWPerPerson: 75,
   floorExposed: false,
@@ -184,6 +193,9 @@ export function scenarioErrors(value: unknown): string[] {
           num(d.cop, `${at}.cop`, [0.1, 20])
           num(d.fanPct, `${at}.fanPct`, [0, 100])
           num(d.tiltDeg, `${at}.tiltDeg`, [-90, 90])
+          num(d.panDeg, `${at}.panDeg`, [-90, 90])
+          flag(d.oscillate, `${at}.oscillate`)
+          num(d.sweepDeg, `${at}.sweepDeg`, [0, 180])
         })
     })
     group(f.doors, 'flow.doors', (o) => {

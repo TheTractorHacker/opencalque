@@ -1,5 +1,5 @@
 import { boxingAround } from '@opencalque/ext-architecture'
-import { applyOps, dimensionChainOps, heightAboveFloor, roofOverWalls, tagOps, extendWallOps, flipWallOps, leavesOf, newId, openingSpan, planDimensions, roomAt, rootOf, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
+import { flipThroughOps, applyOps, dimensionChainOps, heightAboveFloor, roofOverWalls, tagOps, extendWallOps, flipWallOps, leavesOf, newId, openingSpan, planDimensions, roomAt, rootOf, sideViews, splitWallOps, trimWallOps, wallContains, wallEndsAt, wallMiddle, wallsIn, type BuildingSide, type Node, type NodeInput, type NodeOf, type Op, type Vec2 } from '@opencalque/core'
 import { drawing } from '../canvas/drawing'
 import { flipPatch } from '../canvas/flips'
 import { registry } from '../extensions'
@@ -287,7 +287,7 @@ function flippable(): 'wall tool' | 'placing' | 'selection' | null {
   if (tool !== 'select') return null
   return selection.some((id) => {
     const node = doc.nodes[id]
-    return node?.type === 'wall' || (node?.type === 'parametric' && Boolean(registry.parametric.get(node.kind)?.opening))
+    return node?.type === 'wall' || (node?.type === 'parametric' && Boolean(registry.parametric.get(node.kind)?.opening || registry.parametric.get(node.kind)?.through))
   })
     ? 'selection'
     : null
@@ -325,6 +325,9 @@ export function flipSide(): void {
       } else if (node?.type === 'parametric' && registry.parametric.get(node.kind)?.opening) {
         const hinge = otherOption(node.kind, 'hinge', node.props.hinge)
         step = [{ op: 'update_node', id, patch: { props: hinge ? { ...node.props, hinge } : { ...node.props, flip: !node.props.flip } } }]
+      } else if (node?.type === 'parametric') {
+        // A unit through a wall turns round, to the other side of it.
+        step = flipThroughOps(now, node, registry)
       }
       if (step.length === 0) continue
       now = applyOps(now, step)

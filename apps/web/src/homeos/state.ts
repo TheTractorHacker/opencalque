@@ -20,6 +20,8 @@ export interface StoredDataset {
 
 interface HomeosState {
   tab: HomeosTab
+  /** The History tab shows Home Assistant at its top: the planner was opened for it. */
+  assistantFirst: boolean
   scenarios: Scenario[]
   current: number
   /** The index of the scenario compared with the current one. */
@@ -39,7 +41,7 @@ interface HomeosState {
   outcome: { name: string; outcome: EnergyPlusOutcome } | null
 }
 
-export const useHomeos = create<HomeosState>(() => ({ tab: 'cables', scenarios: [], current: 0, compareWith: null, datasets: [], datasetId: null, storageWorks: true, model: null, results: null, haSync: null, run: null, cfdInput: null, outcome: null }))
+export const useHomeos = create<HomeosState>(() => ({ tab: 'cables', assistantFirst: false, scenarios: [], current: 0, compareWith: null, datasets: [], datasetId: null, storageWorks: true, model: null, results: null, haSync: null, run: null, cfdInput: null, outcome: null }))
 
 export const newScenario = () => createScenario(t('Scenario {n}', { n: useHomeos.getState().scenarios.length + 1 }))
 
