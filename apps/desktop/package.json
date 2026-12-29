@@ -1,7 +1,7 @@
 {
   "name": "@opencalque/desktop",
   "productName": "HomeOS Planner",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "private": true,
   "license": "MIT",
   "main": "./out/main/index.js",
@@ -20,10 +20,10 @@
     "@opencalque/warehouse": "workspace:*",
     "@opencalque/web": "workspace:*",
     "@vitejs/plugin-react": "^5",
-    "electron": "^44.7.0",
+    "electron": "^44.9.1",
     "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
-    "vite": "^7"
+    "vite": "^7.3.8"
   },
   "description": "HomeOS Planner: 2D floor plans and home technology planning. Based on OpenCalque (MIT).",
   "author": "HomeOS Planner contributors",

@@ -3026,4 +3026,5 @@ export const ko: Record<string, string> = {
   "It is not on the sill: its underside is {height} above the floor, the sill {sill}.": "창턱에 놓여 있지 않습니다. 밑면은 바닥에서 {height}, 창턱은 {sill}입니다.",
   "Sit on the sill": "창턱에 놓기",
   "Sit all {n} units on their sills": "{n}대 모두 창턱에 놓기",
+  "This extension was not installed: it would replace what is part of the app ({kinds}).": "이 확장은 설치되지 않았습니다. 앱에 포함된 항목({kinds})을 대체하게 됩니다.",
 }

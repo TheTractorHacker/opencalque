@@ -1,10 +1,10 @@
-import { declarativeExtension, type Vec2 } from '@opencalque/core'
+import { type Vec2 } from '@opencalque/core'
 import { DRAWING_EXTENSIONS, guarded, importLibraryFrom, placeDxf, readDrawing } from './actions'
 import { platform } from './platform'
 import { PLAN_EXTENSIONS, placeFloorPlan } from './floorplan'
 import { t } from './i18n'
 import { setPrefs, usePrefs } from './prefs'
-import { loadExtensions } from './extensions'
+import { addedExtension, loadExtensions } from './extensions'
 import { useStore } from './store'
 import { openInTab } from './tabs'
 import { toast } from './windows'
@@ -16,7 +16,7 @@ const isExtension = (content: any) => Array.isArray(content?.objects) && !conten
 
 /** Installs an extension given as data (never code), and says where its objects are found. */
 export function installExtension(content: any): void {
-  declarativeExtension(content)
+  addedExtension(content)
   const { installed, disabled } = usePrefs.getState().extensions
   setPrefs({ extensions: { disabled, installed: { ...installed, [content.id]: content } } })
   loadExtensions()

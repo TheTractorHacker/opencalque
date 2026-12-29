@@ -2,7 +2,7 @@ import { Modal } from './Modal'
 import { objectWords, searchable } from './search'
 import { parametricPicture } from './pictures'
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { applyOps, componentsOf, createDocument, declarativeExtension, SCHEDULES, toSVG, type DeclarativeExtension, type Document, type Op, type ParametricKind, type Schedule } from '@opencalque/core'
+import { applyOps, componentsOf, createDocument, SCHEDULES, toSVG, type DeclarativeExtension, type Document, type Op, type ParametricKind, type Schedule } from '@opencalque/core'
 import { Globe, HardDrive, SlidersHorizontal, X } from 'lucide-react'
 import { DRAWING_EXTENSIONS, guarded, importLibraryFrom, libraryOps, newTable, SCHEDULE_ABOUT, SCHEDULE_NAMES } from './actions'
 import { showPanel } from './dock'
@@ -10,7 +10,7 @@ import { carry, svgUrl } from './carry'
 import { language, msg, t, tn } from './i18n'
 import { platform } from './platform'
 import { setPrefs, usePrefs } from './prefs'
-import { loadExtensions, registry, SHIPPED, useExtensions } from './extensions'
+import { addedExtension, loadExtensions, registry, SHIPPED, useExtensions } from './extensions'
 import { applyOrThrow, setTool, useStore } from './store'
 import { toast, useWindows } from './windows'
 import { IconButton } from './ui'
@@ -443,7 +443,7 @@ function Extensions({ catalog }: { catalog: DeclarativeExtension[] }) {
   const install = (extension: DeclarativeExtension) =>
     guarded(() => {
       // Building it is the validation: a broken extension is refused here, not at the next start.
-      declarativeExtension(extension)
+      addedExtension(extension)
       change({ installed: { ...installed, [extension.id]: extension } })
       toast(t('{name} installed. Its objects are in the object library.', { name: own(extension, extension.name) }))
     })
@@ -456,7 +456,6 @@ function Extensions({ catalog }: { catalog: DeclarativeExtension[] }) {
       const file = await platform.open(['json'])
       if (!file) return
       const extension = JSON.parse(file.content)
-      declarativeExtension(extension)
       await install(extension)
     })
   return (

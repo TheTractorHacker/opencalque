@@ -1,5 +1,6 @@
+import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { withExtension } from './savePath'
+import { agentsProfile, withExtension } from './savePath'
 
 test('a file saved under a name typed without its extension gets it, as on every system', () => {
   expect(withExtension('/home/ana/plano', 'opencalque')).toBe('/home/ana/plano.opencalque')
@@ -9,4 +10,8 @@ test('a file saved under a name typed without its extension gets it, as on every
   expect(withExtension('/home/ana/planta', 'pdf')).toBe('/home/ana/planta.pdf')
   // With no type to save as, the name is kept.
   expect(withExtension('/home/ana/plano', '')).toBe('/home/ana/plano')
+})
+
+test('the profile for agents is in the person’s own folder, not the shared temporary one', () => {
+  expect(agentsProfile(join('home', 'ana', '.config'))).toBe(join('home', 'ana', '.config', 'homeos-planner-mcp'))
 })

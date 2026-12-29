@@ -3026,4 +3026,5 @@ export const fr: Record<string, string> = {
   "It is not on the sill: its underside is {height} above the floor, the sill {sill}.": "Il ne repose pas sur l’appui : son dessous est à {height} du sol, l’appui à {sill}.",
   "Sit on the sill": "Poser sur l’appui",
   "Sit all {n} units on their sills": "Poser les {n} appareils sur leurs appuis",
+  "This extension was not installed: it would replace what is part of the app ({kinds}).": "Cette extension n’a pas été installée : elle remplacerait des éléments qui font partie de l’application ({kinds}).",
 }

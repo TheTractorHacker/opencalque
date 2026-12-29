@@ -3026,4 +3026,5 @@ export const zh: Record<string, string> = {
   "It is not on the sill: its underside is {height} above the floor, the sill {sill}.": "它没有放在窗台上：底面离地 {height}，窗台高 {sill}。",
   "Sit on the sill": "放到窗台上",
   "Sit all {n} units on their sills": "将全部 {n} 台设备放到各自窗台上",
+  "This extension was not installed: it would replace what is part of the app ({kinds}).": "未安装此扩展：它会替换应用自带的内容（{kinds}）。",
 }

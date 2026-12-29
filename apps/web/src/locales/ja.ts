@@ -3026,4 +3026,5 @@ export const ja: Record<string, string> = {
   "It is not on the sill: its underside is {height} above the floor, the sill {sill}.": "窓の下枠に載っていません。底面は床から {height}、下枠は {sill} です。",
   "Sit on the sill": "下枠に載せる",
   "Sit all {n} units on their sills": "{n} 台すべてを下枠に載せる",
+  "This extension was not installed: it would replace what is part of the app ({kinds}).": "この拡張機能はインストールされませんでした。アプリに含まれる要素（{kinds}）を置き換えてしまいます。",
 }

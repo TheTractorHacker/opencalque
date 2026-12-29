@@ -1,3 +1,4 @@
+import { guardFormula } from './csv'
 import { floorMaterialOf, wallMaterialOf } from './material-defaults'
 import { applyTransform, len, sub, type Vec2 } from './geometry'
 import type { Registry } from './registry'
@@ -408,7 +409,9 @@ export function quantitiesCsv(
   const cell = (value: string | number | null): string => {
     if (value === null) return ''
     if (typeof value === 'number') return String(value).replace('.', decimal)
-    return /["\n\r]/.test(value) || value.includes(separator) ? `"${value.replace(/"/g, '""')}"` : value
+    // Names come from the drawing, which may be someone else's: none is left to start as a formula.
+    const text = guardFormula(value)
+    return /["\n\r]/.test(text) || text.includes(separator) ? `"${text.replace(/"/g, '""')}"` : text
   }
   const lines: string[] = []
   const table = (title: string, header: string[], rows: (string | number | null)[][]) => {
