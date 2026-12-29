@@ -5,6 +5,8 @@
  * in W/m²K, powers in W, capacity in BTU/h, airflow in CFM.
  */
 
+import type { FlowScenario } from './flow-types'
+
 export const SCENARIO_KIND = 'homeos.hvac-scenario'
 export const SCENARIO_VERSION = 1
 
@@ -79,6 +81,8 @@ export interface Scenario {
   readonly equipment?: Readonly<Record<string, Readonly<EquipmentOverride>>>
   /** Keys of inputs (as `InputItem.key`) the person says were measured. */
   readonly measured?: readonly string[]
+  /** A what-if of the airflow preview (flow-scenario.ts). */
+  readonly flow?: FlowScenario
 }
 
 export class ScenarioError extends Error {
@@ -162,6 +166,32 @@ export function scenarioErrors(value: unknown): string[] {
         num(e.watts, `equipment.${id}.watts`, [1, 1e6])
         oneOf(e.mode, `equipment.${id}.mode`, ['heating', 'cooling', 'both'])
       })
+  })
+  group(value.flow, 'flow', (f) => {
+    if (f.preset === undefined) errors.push('flow.preset is required')
+    oneOf(f.preset, 'flow.preset', ['live', 'heating', 'cooling', 'passive', 'custom'])
+    oneOf(f.season, 'flow.season', ['summer', 'winter'])
+    group(f.devices, 'flow.devices', (o) => {
+      for (const [id, item] of Object.entries(o))
+        group(item, `flow.devices.${id}`, (d) => {
+          const at = `flow.devices.${id}`
+          flag(d.on, `${at}.on`)
+          oneOf(d.mode, `${at}.mode`, ['cooling', 'heating'])
+          oneOf(d.direction, `${at}.direction`, ['down', 'up'])
+          num(d.capacityBtuh, `${at}.capacityBtuh`, [0, 1e7])
+          num(d.airflowCfm, `${at}.airflowCfm`, [0, 1e6])
+          num(d.watts, `${at}.watts`, WATTS)
+          num(d.cop, `${at}.cop`, [0.1, 20])
+          num(d.fanPct, `${at}.fanPct`, [0, 100])
+          num(d.tiltDeg, `${at}.tiltDeg`, [-90, 90])
+        })
+    })
+    group(f.doors, 'flow.doors', (o) => {
+      for (const [id, state] of Object.entries(o)) oneOf(state, `flow.doors.${id}`, ['open', 'closed'])
+    })
+    num(f.indoorC, 'flow.indoorC', TEMP)
+    num(f.outdoorC, 'flow.outdoorC', TEMP)
+    num(f.at, 'flow.at', [-8.64e15, 8.64e15])
   })
   if (value.measured !== undefined && !(Array.isArray(value.measured) && value.measured.every((k) => typeof k === 'string'))) errors.push('measured must be a list of input keys')
   return errors

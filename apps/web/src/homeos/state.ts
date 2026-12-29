@@ -1,3 +1,4 @@
+import type { CfdRoomInput } from '@opencalque/homeos/cfd'
 import type { Dataset } from '@opencalque/homeos/telemetry'
 import type { EnergyModel, EnergyPlusResults } from '@opencalque/homeos/energyplus'
 import { createScenario, type Scenario } from '@opencalque/homeos/scenario'
@@ -33,10 +34,12 @@ interface HomeosState {
   /** The desktop app's work under way, which goes on while another tab is shown. */
   haSync: { done: number; total: number; records: number } | null
   run: { startedAt: number; line: string } | null
+  /** The input of the last OpenFOAM case saved, for its results to be read back with. */
+  cfdInput: CfdRoomInput | null
   outcome: { name: string; outcome: EnergyPlusOutcome } | null
 }
 
-export const useHomeos = create<HomeosState>(() => ({ tab: 'cables', scenarios: [], current: 0, compareWith: null, datasets: [], datasetId: null, storageWorks: true, model: null, results: null, haSync: null, run: null, outcome: null }))
+export const useHomeos = create<HomeosState>(() => ({ tab: 'cables', scenarios: [], current: 0, compareWith: null, datasets: [], datasetId: null, storageWorks: true, model: null, results: null, haSync: null, run: null, cfdInput: null, outcome: null }))
 
 export const newScenario = () => createScenario(t('Scenario {n}', { n: useHomeos.getState().scenarios.length + 1 }))
 

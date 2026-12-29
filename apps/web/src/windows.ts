@@ -18,6 +18,8 @@ interface Windows {
   drawingSettingsOpen: boolean
   /** Whether the HomeOS planner window is open (`homeos/HomeosWindow.tsx`). */
   homeosOpen: boolean
+  /** Whether the airflow simulation window is open (`homeos/flow/FlowWindow.tsx`). */
+  flowOpen: boolean
   aboutOpen: boolean
   /** Whether the object library is open. */
   warehouse: 'components' | null
@@ -47,7 +49,7 @@ export interface Question {
   cancel?: () => void
 }
 
-const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, homeosOpen: false, aboutOpen: false, warehouse: null, question: null, sendToPage: false, toast: null, browsing: null }
+const CLOSED: Windows = { welcomeOpen: false, preferencesOpen: false, preferencesPage: null, exportOpen: false, exportSelection: false, drawingSettingsOpen: false, homeosOpen: false, flowOpen: false, aboutOpen: false, warehouse: null, question: null, sendToPage: false, toast: null, browsing: null }
 
 export const useWindows = create<Windows>(() => CLOSED)
 

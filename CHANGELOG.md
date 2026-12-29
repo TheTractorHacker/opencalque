@@ -4,6 +4,18 @@ What changed in each version of HomeOS Planner (and, before 3.0.0, of OpenCalque
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## 3.1.0 — 2026-12-29
+
+### New
+- HomeOS › Flow simulation: watch air move in 3D through one room or a whole storey, its inside doors open or shut, with supplies, returns, fans and heat read from the drawing or set there. It is an unvalidated preview, not an engineering calculation.
+- Particles over a temperature heatmap, streamlines, velocity vectors, a stagnation map and horizontal or upright cross-sections, alone or together, with legends in °C or °F, camera views, one room shown alone, and graphics quality settings that are remembered.
+- What-if scenarios (heating, cooling, passive, ceiling fans for summer or winter, each device on or off with its figures) and, from the desktop app's Home Assistant or an imported history, the state read. Nothing is ever switched in your home.
+- Figures of the simulated air by room, two runs compared, sensor readings beside the simulated air, playback of history as a row of steady states, and the heat loss, energy, runtime and cost the planner already works out. What cannot be worked out, humidity in the air among it, is said to be unavailable.
+- Pictures and clips of the simulation can be saved. It also shows an OpenFOAM case you have solved yourself; the OpenFOAM files of the planner now include input.json for that.
+
+### Fixed
+- A length typed with its unit in the HomeOS planner (8 ft where metres are shown) is read in that unit.
+
 ## 3.0.0 — 2026-12-28
 
 ### New

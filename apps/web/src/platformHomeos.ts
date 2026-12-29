@@ -1,5 +1,5 @@
 import type { EnergyPlusResults } from '@opencalque/homeos/energyplus'
-import type { HaErrorKind, HaRecord } from '@opencalque/homeos/ha'
+import type { HaAttributes, HaErrorKind, HaRecord } from '@opencalque/homeos/ha'
 
 /* The desktop app's HomeOS capabilities, part of `Platform`; types only, which the main process reads too. */
 
@@ -25,6 +25,10 @@ export interface HomeAssistantEntity {
   name: string | null
   state: string
   unit: string | null
+  /** The few attributes read (`HaAttributes`); a thermostat's carry the server's temperature unit. */
+  attributes?: HaAttributes
+  /** ISO 8601, when the state was last written. */
+  lastUpdated?: string | null
 }
 
 export interface HomeAssistantLink {

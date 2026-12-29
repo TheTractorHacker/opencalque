@@ -96,8 +96,8 @@ export function LengthInput(props: { label: string; value: number | undefined; o
   const take = () => {
     if (text === shown) return
     if (text.trim() === '') return props.onChange(undefined)
-    // The unit written after the number in the field may be left or typed again.
-    const value = parseLength(text.trim().replace(/\s*(mm|cm|m|ft|in)$/, ''))
+    // A unit typed is read as that unit, whichever the field shows.
+    const value = parseLength(text.trim())
     if (value === null || !Number.isFinite(value)) return setText(shown)
     props.onChange(value)
   }

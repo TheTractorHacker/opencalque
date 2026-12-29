@@ -11,10 +11,12 @@ const TOKEN = 'invented-token-123'
 let server: Server
 let url = ''
 let requests: string[] = []
+let thermostat = false
 let folder = ''
 
 beforeEach(async () => {
   requests = []
+  thermostat = false
   folder = mkdtempSync(join(tmpdir(), 'opencalque-ha-'))
   server = createServer((request, response) => {
     requests.push(`${request.method} ${request.url}`)
@@ -25,7 +27,8 @@ beforeEach(async () => {
     if (request.headers.authorization !== `Bearer ${TOKEN}`) return send(401, {})
     const at = new URL(request.url!, 'http://x')
     if (at.pathname === '/api/') return send(200, { message: 'API running.' })
-    if (at.pathname === '/api/config') return send(200, { version: '0.0-fake' })
+    if (at.pathname === '/api/config') return send(200, { version: '0.0-fake', unit_system: { temperature: '°F' } })
+    if (at.pathname === '/api/states' && thermostat) return send(200, [{ entity_id: 'climate.a', state: 'heat', attributes: { current_temperature: 68, secret: 'x' } }])
     if (at.pathname === '/api/states') return send(200, [{ entity_id: 'sensor.t', state: '21', attributes: { unit_of_measurement: '°C', friendly_name: 'T' } }])
     const state = { entity_id: 'sensor.t', state: '20', attributes: { unit_of_measurement: '°C' }, last_updated: '2026-03-01T06:00:00+00:00' }
     send(200, [at.pathname.includes('2026-03-01') || at.pathname.includes('2026-02-28') ? [state] : []])
@@ -68,6 +71,15 @@ describe('Home Assistant in the desktop app', () => {
     expect(requests.length).toBeGreaterThan(0)
     expect(requests.every((r) => r.startsWith('GET /api/'))).toBe(true)
     expect(JSON.stringify([saved, read, await again.settings()])).not.toContain(TOKEN)
+  })
+
+  it('gives a thermostat the server’s temperature unit, and no other attribute', async () => {
+    thermostat = true
+    const link = createHomeAssistant(host())
+    await link.save({ url, token: TOKEN })
+    const read = await link.entities()
+    expect(read.ok && read.entities[0].attributes).toEqual({ current_temperature: 68, temperature_unit: '°F' })
+    expect(requests.every((r) => r.startsWith('GET /api/'))).toBe(true)
   })
 
   it('refuses anything that is not an entity and a date range', async () => {

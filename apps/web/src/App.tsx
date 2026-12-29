@@ -3,6 +3,7 @@ import { About } from './About'
 import { Notices } from './Notices'
 import { PerfMonitor } from './PerfMonitor'
 import { DrawingSettingsWindow } from './DrawingSettingsWindow'
+import { FlowHost } from './homeos/flow/FlowHost'
 import { HomeosWindow } from './homeos/HomeosWindow'
 import { startUp } from './actions'
 import { startAutosave } from './autosave'
@@ -140,6 +141,7 @@ export function App() {
       <DrawingSettingsWindow />
       <About />
       <HomeosWindow />
+      <FlowHost />
       <Notices />
       <PerfMonitor />
       {DevNoteWindow && (

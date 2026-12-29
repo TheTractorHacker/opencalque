@@ -203,6 +203,7 @@ const SAVED_TYPES: Record<string, { description: string; mime: string }> = {
   dxf: { description: 'DXF', mime: 'image/vnd.dxf' },
   csv: { description: 'CSV', mime: 'text/csv' },
   zip: { description: 'ZIP', mime: 'application/zip' },
+  webm: { description: 'WebM', mime: 'video/webm' },
 }
 
 function savedTypes(name: string) {

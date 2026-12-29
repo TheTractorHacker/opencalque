@@ -75,7 +75,8 @@ async function waitFor(url: string, seconds: number) {
 function stop(server: ChildProcess) {
   if (server.pid === undefined) return
   if (process.platform === 'win32') execSync(`taskkill /pid ${server.pid} /T /F`, { stdio: 'ignore' })
-  else server.kill('SIGTERM')
+  // The whole group: killing the shell alone leaves Vite running.
+  else process.kill(-server.pid, 'SIGTERM')
 }
 
 async function main() {
@@ -91,7 +92,7 @@ async function main() {
   let url = typeof named.url === 'string' ? named.url : undefined
   if (!url) {
     const port = await freePort()
-    server = spawn(`pnpm --filter @opencalque/web dev --port ${port} --strictPort`, { shell: true, stdio: 'ignore' })
+    server = spawn(`pnpm --filter @opencalque/web dev --port ${port} --strictPort`, { shell: true, stdio: 'ignore', detached: process.platform !== 'win32' })
     url = `http://localhost:${port}/`
     await waitFor(url, 90)
   }

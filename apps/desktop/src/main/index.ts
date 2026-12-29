@@ -15,6 +15,9 @@ import { withExtension } from './savePath'
 // would count it as covered and Chromium stop painting it, so that is switched off, and nothing
 // asks about unsaved changes: that dialog would come up on the screen, with the focus.
 const inBackground = process.env.OPENCALQUE_BACKGROUND === '1'
+// A laptop with two graphics processors runs the app on the faster one: the 3D and the airflow's
+// particles are drawn and moved there. One with a single processor is as before.
+app.commandLine.appendSwitch('force_high_performance_gpu')
 if (inBackground) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 // A test of closing with unsaved changes, in the background too: asked in the page only, never in a dialog of the system's.
 const askOnClose = !inBackground || process.env.OPENCALQUE_ASK_ON_CLOSE === '1'

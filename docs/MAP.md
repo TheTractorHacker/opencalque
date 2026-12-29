@@ -76,6 +76,7 @@ Each panel's frame is `[data-panel="<id>"]`, the ids of `PANELS` in `dock.ts`: `
 | What you see | Where it is |
 | --- | --- |
 | A press, a drag, a release of each tool | `canvas/gestures/` (`index.ts` lists them); `canvas/CanvasView.tsx` only dispatches |
+| The flow simulation window (HomeOS menu): space, scenario and doors, layers and camera, analytics, history timeline, 3D, solver worker | `homeos/flow/` (`FlowWindow.tsx`; side panel `ScenarioPanel.tsx`, `ViewPanel.tsx`, `SetupPanel.tsx`; `AnalyticsPanel.tsx`, `Timeline.tsx`; drawing to what is solved `pipeline.ts`; three.js `view.ts`, `room.ts`, `camera.ts`, `plane.ts`, `layers/`; streamline paths `trails.ts`; `worker.ts`); in `packages/homeos/src/`: the solver `airflow.ts`, `flow-scenario.ts`, `flow-live.ts`, `flow-metrics.ts`, `flow-types.ts` |
 | The Cable run tool, its Properties and the words of its warnings | `canvas/gestures/cable.ts`, `panels/properties/cable.tsx`, `cableWords.ts`; the sums and checks `packages/homeos/src/cables.ts`; its line and label `core/src/cable.ts` |
 | The HomeOS symbols | written by `extensions/homeos/build.ts` (their translations in `translations.ts`) into `packages/warehouse/extensions/homeos-tech.json` |
 | How things are drawn on screen | `canvas/draw.ts`, from primitives of `packages/core/src/kinds.ts` |

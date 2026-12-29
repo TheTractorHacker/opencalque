@@ -332,8 +332,9 @@ function OpenFoam() {
       const encoder = new TextEncoder()
       const text = (name: string, content: string) => ({ name, bytes: encoder.encode(content) })
       setErrors([])
+      useHomeos.setState({ cfdInput: input })
       void saveFile(
-        zip([...Object.entries(made.files).map(([name, content]) => text(name, content)), text('README.txt', readme(input, !!made.files['system/topoSetDict'])), text('assumptions.txt', made.assumptions.join('\n') + '\n')]),
+        zip([...Object.entries(made.files).map(([name, content]) => text(name, content)), text('README.txt', readme(input, !!made.files['system/topoSetDict'])), text('assumptions.txt', made.assumptions.join('\n') + '\n'), text('input.json', JSON.stringify(input, null, 2) + '\n')]),
         `${fileStem(room.name)}-openfoam.zip`,
       )
     } catch (error) {

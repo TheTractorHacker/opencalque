@@ -237,6 +237,40 @@ export interface HaState {
   device_class: string | null
   state_class: string | null
   last_updated: string | null
+  /** Only the attributes named in `HaAttributes`, and left out when there are none. */
+  attributes?: HaAttributes
+}
+
+/** The attributes of a state that are read; every other one is dropped. */
+export interface HaAttributes {
+  /** A thermostat's own reading, and its setpoint; in `temperature_unit`. */
+  current_temperature?: number
+  temperature?: number
+  temperature_unit?: string
+  current_humidity?: number
+  humidity?: number
+  hvac_action?: string
+  fan_mode?: string
+  /** A fan's speed, 0 to 100. */
+  percentage?: number
+  /** A fan's: 'forward' or 'reverse'. */
+  direction?: string
+}
+
+const NUMBER_ATTRIBUTES = ['current_temperature', 'temperature', 'current_humidity', 'humidity', 'percentage'] as const
+const TEXT_ATTRIBUTES = ['temperature_unit', 'hvac_action', 'fan_mode', 'direction'] as const
+
+function haAttributes(a: Record<string, unknown>): HaAttributes | undefined {
+  const out: HaAttributes = {}
+  for (const key of NUMBER_ATTRIBUTES) {
+    const v = num(a[key])
+    if (v !== null) out[key] = v
+  }
+  for (const key of TEXT_ATTRIBUTES) {
+    const v = text(a[key])
+    if (v !== null) out[key] = v
+  }
+  return Object.keys(out).length ? out : undefined
 }
 
 export type HaConnection = { ok: true; version: string | null } | { ok: false; kind: HaErrorKind; message: string }
@@ -512,6 +546,7 @@ export class HaClient {
       const a = obj(e.attributes)
       if (typeof e.entity_id !== 'string' || !ENTITY_ID.test(e.entity_id) || typeof e.state !== 'string') return []
       const updated = parseHaTime(e.last_updated)
+      const attributes = haAttributes(a)
       return [
         {
           entity_id: e.entity_id,
@@ -520,11 +555,17 @@ export class HaClient {
           friendly_name: text(a.friendly_name),
           device_class: text(a.device_class),
           state_class: text(a.state_class),
-          last_updated: updated === null ? null : formatHaTime(updated)
+          last_updated: updated === null ? null : formatHaTime(updated),
+          ...(attributes ? { attributes } : {})
         }
       ]
     })
     return { states, skipped: body.length - states.length }
+  }
+
+  /** The temperature unit of the server's unit system, which a thermostat's figures are in; null if not said. */
+  async temperatureUnit(signal?: AbortSignal): Promise<string | null> {
+    return text(obj(obj(await this.get('/api/config', {}, signal)).unit_system).temperature)
   }
 
   /**

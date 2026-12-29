@@ -3,12 +3,17 @@
  * `node/` is free of Node and the DOM, so that the editor and the command line share it; `node/` is
  * never exported from here.
  */
+export * from './airflow'
 export * from './analytics'
 export * from './cables'
 export * from './calibration'
 export * from './cfd'
 export * from './energyplus'
 export * from './estimates'
+export * from './flow-live'
+export * from './flow-metrics'
+export * from './flow-scenario'
+export * from './flow-types'
 export * from './ha'
 export * from './inventory'
 export * from './scenario'

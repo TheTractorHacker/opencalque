@@ -1,3 +1,4 @@
+import { DEFAULT_FLOW_PREFS, type FlowPrefs } from './homeos/flow/options'
 import { create } from 'zustand'
 import type { SecretStore } from './platform'
 import type { DeclarativeExtension, PaperSeries, PdfColours, SnapKind } from '@opencalque/core'
@@ -162,6 +163,8 @@ export interface Prefs {
      */
     proxy: string
   }
+  /** The flow simulation window's picture settings and tariff. */
+  flow: FlowPrefs
   /** Whether the notes the experts leave on the plan stay shown after their cards are decided. */
   expertNotes: boolean
 }
@@ -258,6 +261,7 @@ const DEFAULTS: Prefs = {
     proxy: '',
   },
   expertNotes: false,
+  flow: DEFAULT_FLOW_PREFS,
 }
 
 const STORAGE_KEY = 'opencalque.prefs'
@@ -299,7 +303,7 @@ function load(): Prefs {
     // Texts, capped: they are sent to the model at the start of each conversation.
     ai.briefs = Object.fromEntries(Object.entries(ai.briefs && typeof ai.briefs === 'object' ? ai.briefs : {}).filter(([, b]) => typeof b === 'string' && b.trim() !== '').map(([id, b]) => [id, (b as string).slice(0, BRIEF_LENGTH)]))
     ai.expertsOff = Array.isArray(ai.expertsOff) ? [...new Set(ai.expertsOff.filter((id: unknown): id is string => typeof id === 'string'))] : []
-    return { ...DEFAULTS, ...stored, ai, extensions: { ...DEFAULTS.extensions, ...stored.extensions }, perspective: { ...DEFAULTS.perspective, ...stored.perspective }, scroll: readScrollPref(stored.scroll), wheelSpeed: readWheelSpeed(stored.wheelSpeed), snapsOff: readSnapsOff(stored.snapsOff) }
+    return { ...DEFAULTS, ...stored, flow: readFlowPrefs(stored.flow), ai, extensions: { ...DEFAULTS.extensions, ...stored.extensions }, perspective: { ...DEFAULTS.perspective, ...stored.perspective }, scroll: readScrollPref(stored.scroll), wheelSpeed: readWheelSpeed(stored.wheelSpeed), snapsOff: readSnapsOff(stored.snapsOff) }
   } catch {
     return DEFAULTS
   }
@@ -311,6 +315,27 @@ function load(): Prefs {
  * taken from the core here, which the preferences load without.
  */
 const readSnapsOff = (value: unknown): SnapKind[] => (Array.isArray(value) ? [...new Set(value.filter((kind): kind is SnapKind => typeof kind === 'string'))] : [])
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** Stored values laid over the defaults, one of another type than its default left out. */
+function merged<T>(fallback: T, value: unknown): T {
+  if (Array.isArray(fallback)) return (Array.isArray(value) ? value.filter((v) => typeof v === 'string') : fallback) as T
+  if (isObject(fallback)) {
+    if (!isObject(value)) return fallback
+    // An object with no keys of its own (the ranges) takes what is stored.
+    if (!Object.keys(fallback).length) return Object.fromEntries(Object.entries(value).filter(([, v]) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite))) as T
+    return Object.fromEntries(Object.entries(fallback).map(([k, v]) => [k, merged(v, value[k])])) as T
+  }
+  return (typeof value === typeof fallback && (typeof value !== 'number' || Number.isFinite(value)) ? value : fallback) as T
+}
+
+function readFlowPrefs(stored: unknown): FlowPrefs {
+  const prefs = merged(DEFAULT_FLOW_PREFS, stored)
+  const tariff = isObject(stored) && isObject(stored.tariff) ? stored.tariff : null
+  if (tariff && typeof tariff.currency === 'string' && Number.isFinite(tariff.ratePerKwh)) prefs.tariff = { currency: tariff.currency, ratePerKwh: tariff.ratePerKwh as number }
+  return prefs
+}
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -349,6 +374,9 @@ export function storedPrefs(prefs: Prefs): Record<string, unknown> {
   for (const key of KEYED) if (ai[key] && Object.keys(ai[key] as object).length === 0) delete ai[key]
   delete out.ai
   if (Object.keys(ai).length > 0) out.ai = ai
+  delete out.flow
+  const flow = differing(prefs.flow, DEFAULTS.flow)
+  if (Object.keys(flow).length > 0) out.flow = flow
   delete out.extensions
   const extensions = differing(prefs.extensions, DEFAULTS.extensions)
   if (Object.keys(extensions).length > 0) out.extensions = extensions

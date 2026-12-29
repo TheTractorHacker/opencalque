@@ -245,6 +245,16 @@ describe('failures', () => {
 })
 
 describe('reading', () => {
+  it('keeps only the named attributes, and reads the unit system', async () => {
+    const answer = (body: unknown) => async () => ({ status: 200, headers: { get: () => null }, json: async () => body })
+    const attributes = { current_temperature: 21.5, temperature: 'warm', hvac_action: 'cooling', access_token: 'secret', latitude: 1, percentage: 40, direction: 'forward' }
+    const { states } = await client({ fetch: answer([{ entity_id: 'climate.a', state: 'cool', attributes }, { entity_id: 'sensor.b', state: '1', attributes: {} }]) }).listStates()
+    expect(states[0].attributes).toEqual({ current_temperature: 21.5, percentage: 40, hvac_action: 'cooling', direction: 'forward' })
+    expect(states[1]).not.toHaveProperty('attributes')
+    expect(await client({ fetch: answer({ unit_system: { temperature: '°F' } }) }).temperatureUnit()).toBe('°F')
+    expect(await client({ fetch: answer({}) }).temperatureUnit()).toBeNull()
+  })
+
   it('lists states, with what is unreadable counted', async () => {
     const { states, skipped } = await client().listStates()
     expect(states).toEqual([expect.objectContaining({ entity_id: ID, state: '5', unit: 'W', friendly_name: null })])

@@ -118,8 +118,19 @@ export function createHomeAssistant(host: HomeAssistantHost) {
 
     async entities(): ReturnType<HomeAssistantLink['entities']> {
       try {
-        const { states, skipped } = await client(1).listStates()
-        return { ok: true, skipped, entities: states.map((s) => ({ id: s.entity_id, name: s.friendly_name, state: s.state, unit: s.unit })) }
+        const ha = client(1)
+        const { states, skipped } = await ha.listStates()
+        // A thermostat's figures name no unit: it is the server's. Unknown if the server will not say.
+        const thermostat = (id: string) => id.startsWith('climate.') || id.startsWith('water_heater.')
+        const unit = states.some((s) => thermostat(s.entity_id) && s.attributes) ? await ha.temperatureUnit().catch(() => null) : null
+        return {
+          ok: true,
+          skipped,
+          entities: states.map((s) => {
+            const attributes = unit && thermostat(s.entity_id) && s.attributes ? { ...s.attributes, temperature_unit: unit } : s.attributes
+            return { id: s.entity_id, name: s.friendly_name, state: s.state, unit: s.unit, lastUpdated: s.last_updated, ...(attributes ? { attributes } : {}) }
+          }),
+        }
       } catch (error) {
         return failure(error)
       }
