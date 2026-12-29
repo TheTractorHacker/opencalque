@@ -4,6 +4,11 @@ What changed in each version of HomeOS Planner (and, before 3.0.0, of OpenCalque
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## Unreleased
+
+### Fixed
+- Security: a made-up drawing, added extension or EnergyPlus results file with very long text can no longer freeze the app.
+
 ## 3.2.1 — 2026-12-29
 
 ### Fixed

@@ -1,5 +1,6 @@
 import { applyOps, componentsOf, createDocument, dxfOps, freeComponentName, importComponents, NewerFormatError, numbersOps, parseDocument, pdfDraft, pdfFontCharacters, pdfFromDraft, pdfPictures, quantities, quantitiesCsv, readDocument, serializeDocument, rootOf, settingsOf, sheetSVG, svgBox, svgScale, toDXF, toSVG, type Document, type Op, type PdfPicture, type QuantityLabels } from '@opencalque/core'
 import { abortable } from '../abortable'
+import { sizedSvg } from '../svgSize'
 import { showPanel } from '../dock'
 import { registry } from '../extensions'
 import { language, t, tn } from '../i18n'
@@ -467,9 +468,7 @@ export async function svgToCanvas(svg: string, pixels: number): Promise<HTMLCanv
   const [width, height] = [box.maxX - box.minX, box.maxY - box.minY]
   const scale = Math.min(pixels, 8000) / Math.max(width, height)
   const [w, h] = [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))]
-  // Drawn at that size in pixels, rather than at the size on paper a sheet states.
-  const sized = svg.replace(/(<svg[^>]*?) width="[^"]*mm" height="[^"]*mm"/, '$1').replace('<svg ', `<svg width="${w}" height="${h}" `)
-  const url = URL.createObjectURL(new Blob([sized], { type: 'image/svg+xml' }))
+  const url = URL.createObjectURL(new Blob([sizedSvg(svg, w, h)], { type: 'image/svg+xml' }))
   try {
     const image = new Image()
     image.src = url

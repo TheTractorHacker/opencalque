@@ -3,6 +3,7 @@ import { arcPoints, roundCorners } from './geometry'
 import type { Primitive } from './primitives'
 import type { Vec2 } from './geometry'
 import type { Extension, KindSolid, ParametricKind } from './registry'
+import { splitBraces } from './scan'
 
 /**
  * Extensions written as data instead of code. A declarative extension describes parametric
@@ -377,7 +378,7 @@ function compileShapes(draw: Shape[]): Draw[] {
       const [x, y, size] = [shape.text.x, shape.text.y, shape.text.size].map((e) => n(compileExpression(e)))
       const { align } = shape.text
       // "{length / 1000} m": each pair of braces holds an expression, the rest is literal.
-      const pieces = shape.text.value.split(/\{([^}]*)\}/).map((piece, k) => (k % 2 ? compileExpression(piece) : () => piece))
+      const pieces = splitBraces(shape.text.value).map((piece, k) => (k % 2 ? compileExpression(piece) : () => piece))
       const shown = (v: Value) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v))
       one = (scope, out) =>
         out.push({ kind: 'text', x: x(scope), y: y(scope), text: pieces.map((piece) => shown(piece(scope))).join(''), size: Math.max(1, size(scope)), align, stroke: look.stroke })

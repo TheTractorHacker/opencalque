@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import { applyOps, boundsOf, buildScene, createDocument, elevationPrimitives, massing, solidHeights, toSVG, type Bounds, type Document, type NodeOf, type Op, type ParametricKind, type Solid, type Vec2 } from '@opencalque/core'
 import { standardRegistry } from '@opencalque/warehouse'
 import { renderPng } from './render'
+import { nested } from './nested-svg'
 
 const registry = standardRegistry()
 const args = process.argv.slice(2)
@@ -180,18 +181,6 @@ function axonometric(doc: Document): { svg: string; box: Bounds } | null {
 // ---------------------------------------------------------------------------- the picture
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
-/** An SVG made by `toSVG` placed at (x, y), its viewBox kept at its scale. */
-function nested(svg: string, x: number, y: number): { svg: string; width: number; height: number } {
-  const [minX, minY, width, height] = /viewBox="([^"]+)"/.exec(svg)![1].split(' ').map(Number)
-  // An elevation clips what it draws at its ends, and resvg panics, ending the process, on a clip
-  // round a level line (a box of no height). Each view here takes in the whole object: no clip is needed.
-  const inner = svg
-    .replace(/^[\s\S]*?<svg[^>]*>/, '')
-    .replace(/<\/svg>\s*$/, '')
-    .replace(/ clip-path="[^"]*"/g, '')
-  return { svg: `<svg x="${x}" y="${y}" width="${width}" height="${height}" viewBox="${minX} ${minY} ${width} ${height}" overflow="hidden">${inner}</svg>`, width, height }
-}
-
 /** One row: the views of the object at one set of parameters, side by side, captioned, as a PNG. */
 function row(kind: ParametricKind, name: string, props: Record<string, unknown>): Buffer {
   const { doc, plan } = scene(kind, props)

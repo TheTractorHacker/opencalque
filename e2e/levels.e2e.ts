@@ -30,7 +30,7 @@ const keepName = async (page: Page) => {
 }
 /** Picks `item` in the "···" menu of the row of the Pages panel named `name`. */
 const rowMenu = async (page: Page, name: string, item: string) => {
-  const exactly = new RegExp(`^${name.replace(/[()]/g, '\\$&')}$`)
+  const exactly = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
   const row = pages(page).locator('.row').filter({ has: page.locator('.editable', { hasText: exactly }) })
   await row.hover()
   await row.getByRole('button', { name: /actions$/ }).click()

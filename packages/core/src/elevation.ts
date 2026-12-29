@@ -7,6 +7,7 @@ import type { ParametricKind, Registry, ViewCut } from './registry'
 import { leavesOf as everythingIn } from './document'
 import { floorOpenings, levelFloor, middleOf, openBelow, opened, roomAt, roomRegions, type Region } from './rooms'
 import { slabCuts } from './stairwells'
+import { trailingNumber } from './scan'
 import type { Document, Node, NodeOf } from './schema'
 import { courseOf, cross, distToBody, dot, middleAcross, railingStyle, tidy, wallContains, wallSides, type Wall } from './walls/course'
 import { GLASS_RAILING_FILL, glassHeights, postsHeights, RAILING_BAR, RAILING_METAL, RAILING_POST, railingBarSpots, railingPostSpots } from './walls/railing'
@@ -572,7 +573,7 @@ function viewsOfPlan(doc: Document, planId: string): Elevation[] {
 export function markerOf(doc: Document, view: Elevation): ViewMarker | null {
   const plan = lookedAt(doc, view)
   if (view.marker === false || !plan || dist(view.a, view.b) < 1e-6 || crossesWall(doc, view)) return null
-  const label = view.name?.match(/(\d+)\s*$/)?.[1] ?? String(viewsOfPlan(doc, plan).indexOf(view) + 1)
+  const label = trailingNumber(view.name ?? '') ?? String(viewsOfPlan(doc, plan).indexOf(view) + 1)
   return { centre: { x: (view.a.x + view.b.x) / 2, y: (view.a.y + view.b.y) / 2 }, size: MARKER, way: viewer(view.b, view.a), label }
 }
 

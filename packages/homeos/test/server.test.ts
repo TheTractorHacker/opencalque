@@ -476,7 +476,7 @@ describe('what must not be lost or made up', () => {
 
   it('keeps the name of a deleted file in the trash', async () => {
     const cookie = await signedIn()
-    await call('PUT', `${files}/Ground floor.json`.replace(' ', '%20'), { cookie, body: '{"n":1}' })
+    await call('PUT', `${files}/Ground%20floor.json`, { cookie, body: '{"n":1}' })
     expect((await send('DELETE', `${files}/Ground%20floor.json`, cookie)).status).toBe(200)
     expect(readFileSync(join(root, 'data', 'trash', trashed()[0], 'Ground floor.json', '000001'), 'utf8')).toBe('{"n":1}')
   })

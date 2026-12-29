@@ -18,6 +18,7 @@ import { fadedPrimitive, primitiveBounds, transformPrimitive, type Primitive, ty
 import { span } from './perf'
 import { RAILING_UNION } from './merge'
 import { styledLines } from './richtext'
+import { runStart } from './scan'
 import { tidy, turned, type Placing } from './similarity'
 import { sheetContentOf } from './templates'
 import type { Op } from './ops'
@@ -861,21 +862,27 @@ function gridlinePrimitives(node: NodeOf<'gridline'>): Primitive[] {
  * ends in neither is kept as it is.
  */
 export function nextGridLabel(label: string): string {
-  const number = /^(.*?)(\d+)$/.exec(label)
-  if (number) {
-    const next = String(Number(number[2]) + 1).padStart(number[2].length, '0')
-    return number[1] + next
+  // Only on one line: a label with a line break before its end is kept as it is.
+  const split = (one: RegExp): [string, string] | null => {
+    const at = runStart(label, one)
+    const before = label.slice(0, at)
+    return at === label.length || /[\n\r\u2028\u2029]/.test(before) ? null : [before, label.slice(at)]
   }
-  const letters = /^(.*?)([A-Z]+|[a-z]+)$/.exec(label)
+  const number = split(/[0-9]/)
+  if (number) {
+    const next = String(Number(number[1]) + 1).padStart(number[1].length, '0')
+    return number[0] + next
+  }
+  const letters = split(/[A-Z]$/.test(label) ? /[A-Z]/ : /[a-z]/)
   if (!letters) return label
-  const first = letters[2] === letters[2].toUpperCase() ? 'A' : 'a'
-  const chars = letters[2].split('')
+  const first = letters[1] === letters[1].toUpperCase() ? 'A' : 'a'
+  const chars = letters[1].split('')
   let i = chars.length - 1
   // Z rolls over to A and carries, as on a counter: Z is followed by AA, AZ by BA.
   while (i >= 0 && chars[i].toUpperCase() === 'Z') chars[i--] = first
   if (i < 0) chars.unshift(first)
   else chars[i] = String.fromCharCode(chars[i].charCodeAt(0) + 1)
-  return letters[1] + chars.join('')
+  return letters[0] + chars.join('')
 }
 
 /**

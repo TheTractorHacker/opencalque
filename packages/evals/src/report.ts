@@ -85,7 +85,7 @@ export function markdown(summary: Summary, before?: Summary): string {
         Object.entries(l.failing)
           .map(([name, n]) => (l.runs > 1 ? `${name} (${n})` : name))
           .join('; ')
-          .replace(/\|/g, '\\|') || ''
+          .replace(/[\\|]/g, '\\$&') || ''
       } |`,
   )
   const { usage } = summary

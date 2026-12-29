@@ -440,7 +440,9 @@ export function buildOpenFoamCase(input: CfdRoomInput): CfdCase {
 
 /** The values of the cells in an ASCII field file: one number each, or three for a vector. Throws rather than fill any in. */
 export function parseFoamField(text: string, cells: number): number[][] {
-  const uniform = /internalField\s+uniform\s+(\([^)]*\)|[^;\s]+)\s*;/.exec(text)
+  // The first uniform value only, matched from where it starts: searched for as one pattern, a made-up file is slow.
+  const start = /internalField\s+uniform\s+/.exec(text)
+  const uniform = start ? /^(\([^)]*\)|[^;\s]+)\s*;/.exec(text.slice(start.index + start[0].length)) : null
   const tuple = (s: string) => {
     const values = s.trim().split(/\s+/).map((v) => (v ? Number(v) : NaN))
     if (values.some((v) => !Number.isFinite(v))) throw new Error(`Not a number in the field: ${s.slice(0, 40)}`)
@@ -454,11 +456,16 @@ export function parseFoamField(text: string, cells: number): number[][] {
   if (!head) throw new Error('No internalField in the field file')
   if (Number(head[2]) !== cells) throw new Error(`The field has ${head[2]} values, the mesh ${cells} cells`)
   const size = head[1] === 'vector' ? 3 : 1
-  const item = size === 3 ? /\s*\(([^()]*)\)/y : /\s*([^\s()]+)/y
+  // The space before a value is passed on its own: in one pattern with it, a long run of spaces can be slow.
+  const space = /\s*/y
+  const item = size === 3 ? /\(([^()]*)\)/y : /([^\s()]+)/y
   item.lastIndex = head.index + head[0].length
   const values: number[][] = []
   let end = item.lastIndex
   while (values.length < cells) {
+    space.lastIndex = item.lastIndex
+    space.exec(text)
+    item.lastIndex = space.lastIndex
     const found = item.exec(text)
     if (!found) throw new Error('The field file is cut short')
     const value = tuple(found[1])
@@ -541,12 +548,15 @@ export function parseSolverLog(log: string): CfdSolverLog {
   const version = /OPENFOAM=(\d+)(?: patch=(\d+))?/.exec(log)
   const times = [...log.matchAll(/^Time = (\d+)/gm)]
   const converged = /SIMPLE solution converged in (\d+) iterations/.exec(log)
-  const fatal = /--> FOAM FATAL[^\n]*\n([\s\S]{0,400})/.exec(log)
+  // What follows the line of the first fatal error. Found by hand: a log of many of them on one line would be slow to search.
+  const mark = log.indexOf('--> FOAM FATAL')
+  const line = mark < 0 ? -1 : log.indexOf('\n', mark)
+  const fatal = line < 0 ? null : log.slice(line + 1, line + 401)
   return {
     version: version ? `${version[1]}${version[2] ? ` patch ${version[2]}` : ''}` : null,
     solverConverged: !!converged,
     ended: /^End$/m.test(log),
-    fatal: fatal ? fatal[1].trim() : /Floating point exception(?! trapping)|sigFpe::sigHandler|Segmentation fault/.test(log) ? 'The solver crashed' : null,
+    fatal: fatal !== null ? fatal.trim() : /Floating point exception(?! trapping)|sigFpe::sigHandler|Segmentation fault/.test(log) ? 'The solver crashed' : null,
     iterations: converged ? Number(converged[1]) : times.length ? Number(times[times.length - 1][1]) : 0,
     residuals,
   }

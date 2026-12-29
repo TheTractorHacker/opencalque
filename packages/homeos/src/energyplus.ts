@@ -874,6 +874,20 @@ export interface EnergyPlusResults {
   series: EnergyPlusSeries[]
 }
 
+/**
+ * A column's heading, "KEY:Variable [unit](interval)", read by hand: as a regular expression it
+ * takes minutes over a long heading of a made-up file.
+ */
+function readColumn(heading: string): { key: string; variable: string; unit: string } | null {
+  const text = heading.trimEnd()
+  if (!text.endsWith(')') || /[\r\n\u2028\u2029]/.test(text)) return null
+  const body = text.slice(0, -1)
+  const colon = body.indexOf(':')
+  const open = colon < 0 ? -1 : body.indexOf(' [', colon + 1)
+  const close = open < 0 ? -1 : body.indexOf('](', open + 2)
+  return close < 0 ? null : { key: body.slice(0, colon), variable: body.slice(colon + 1, open), unit: body.slice(open + 2, close) }
+}
+
 /** Reads the CSV EnergyPlus writes with `-r` (`eplusout.csv`). */
 export function parseEnergyPlusCsv(csv: string): EnergyPlusResults {
   const rows = csv.split(/\r?\n/).filter((r) => r.trim())
@@ -881,9 +895,9 @@ export function parseEnergyPlusCsv(csv: string): EnergyPlusResults {
   if (head[0]?.trim() !== 'Date/Time') throw new Error('Not an EnergyPlus output CSV: no Date/Time column.')
   if (rows.length < 2) throw new Error('The EnergyPlus output CSV has no data rows.')
   const series: EnergyPlusSeries[] = head.slice(1).map((h) => {
-    const found = /^(.*?):(.*?) \[(.*?)\]\((.*?)\)\s*$/.exec(h)
+    const found = readColumn(h)
     if (!found) throw new Error(`Unreadable column in the EnergyPlus output CSV: ${h}`)
-    return { key: found[1], variable: found[2], unit: found[3], values: [] }
+    return { ...found, values: [] }
   })
   const times: string[] = []
   for (const row of rows.slice(1)) {
