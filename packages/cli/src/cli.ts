@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, dirname, extname, join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
 import {
   applyEdit,
   applyOps,
@@ -47,9 +47,11 @@ const USAGE = `opencalque <command>
   quantities <file> [--page <id>]
                                Print what a page holds as JSON: rooms and their areas, walls, doors, objects
   apply <file> <ops.json>      Apply a JSON array of operations and save the file; warns of what they left wrong
-  import <file> <drawing.dxf>...
+  import <file> <drawing.dxf>... [--outside-pictures]
                                Add each DXF as a page of the drawing, which is created when it does
                                not exist. A DXF laid out as a sheet comes in as its paper.
+                               Pictures are taken from the DXF's folder and below, from
+                               elsewhere only with --outside-pictures.
   sheet <trade> <file> [--page <id>] [--format <A3>] [--scale <50>] [--title <text>] [--keep-layers]
                                Add the sheet to hand a craftsman (electrician, lighting, heating, kitchen,
                                plumber, interior, landscape, architect, client) as a page: the plan seen
@@ -122,6 +124,7 @@ async function main(): Promise<void> {
   const scaleAsked = flag('scale')
   const title = flag('title')
   const keepLayers = toggle('keep-layers')
+  const outsidePictures = toggle('outside-pictures')
   if (toggle('version')) return void console.log(VERSION)
   if (toggle('help') || toggle('h')) return void process.stdout.write(USAGE)
   const [command, file, extra] = args
@@ -174,6 +177,13 @@ async function main(): Promise<void> {
         const found = join(dirname(source), path)
         const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' }[extname(found).toLowerCase()]
         if (!mime || !existsSync(found)) return undefined
+        // The path is what the DXF says, and the DXF may be someone else's: one that leads out of its
+        // folder, by `..` or a link, would put a picture of this computer into the drawing.
+        const within = relative(realpathSync(dirname(source)), realpathSync(found))
+        if (!outsidePictures && (within === '..' || within.startsWith(`..${sep}`) || isAbsolute(within))) {
+          console.error(`warning: ${source}: the picture "${path}" is outside the folder of the DXF and was left out (--outside-pictures takes it)`)
+          return undefined
+        }
         const data = readFileSync(found)
         return { mime, data: data.toString('base64'), ...(mime === 'image/png' ? { width: data.readUInt32BE(16), height: data.readUInt32BE(20) } : {}) }
       }

@@ -13,7 +13,7 @@ import { DocumentTabs } from './DocumentTabs'
 import { ContextMenu } from './ContextMenu'
 import { handleKeyDown } from './commands'
 import { ExportDialog } from './ExportDialog'
-import { t } from './i18n'
+import { language, t } from './i18n'
 import { Layout } from './Layout'
 import { MenuBar } from './MenuBar'
 import { startNativeMenu } from './nativeMenu'
@@ -98,18 +98,8 @@ export function App() {
 
   useEffect(() => {
     startUp()
-    // The desktop app asks its own questions (before closing with unsaved changes, before reaching a new service); it needs the words in this language.
-    platform.setDialogLabels({
-      unsaved: t('You have unsaved changes.'),
-      discard: t('Discard changes'),
-      cancel: t('Cancel'),
-      connect: t('Let the assistant connect to {origin}?'),
-      connectDetail: t('HomeOS Planner reaches an AI service only at an address set in Preferences. Allow it if you entered this address yourself.'),
-      allow: t('Allow'),
-      deny: t('Do not allow'),
-      connectHome: t('Send the Home Assistant token to {url}?'),
-      connectHomeDetail: t('The app will only read from it. Allow it if you entered this address yourself.'),
-    })
+    // The desktop app asks its own questions (before closing with unsaved changes, before reaching a new service); it needs to know this language.
+    platform.setDialogLanguage(language())
   }, [])
   useEffect(startAutosave, [])
   useEffect(startRecovery, [])

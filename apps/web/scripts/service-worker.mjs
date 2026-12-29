@@ -6,7 +6,8 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const dist = fileURLToPath(new URL('../dist', import.meta.url))
+// Another folder for the test (`src/serviceWorker.test.ts`).
+const dist = process.argv[2] ?? fileURLToPath(new URL('../dist', import.meta.url))
 
 /** What is kept at once: the editor and what it loads, but not a file over 6.5 MB (the fonts of Chinese, Japanese and Korean for PDFs, of 7 to 13 MB), which is kept the first time it is used. */
 const AT_ONCE = 6.5 * 1024 * 1024
@@ -51,11 +52,15 @@ self.addEventListener('fetch', (event) => {
   // The page itself from the network when there is one, so that a new version comes with the next
   // start; the copy kept when there is none.
   if (request.mode === 'navigate') {
+    // Only the editor's own page is kept as the app: a page beside it (about/, llms.txt, a schema)
+    // opened once must not be what comes up the next time there is no network.
+    const root = new URL('./', self.location).pathname
+    const app = url.pathname === root || url.pathname === root + 'index.html'
     event.respondWith(
       fetch(request)
         .then((response) => {
           const copy = response.clone()
-          if (response.ok) caches.open(CACHE).then((cache) => cache.put('./', copy))
+          if (app && response.ok && (response.headers.get('content-type') || '').startsWith('text/html')) caches.open(CACHE).then((cache) => cache.put('./', copy))
           return response
         })
         .catch(() => caches.match('./').then((kept) => kept || caches.match('./index.html'))),

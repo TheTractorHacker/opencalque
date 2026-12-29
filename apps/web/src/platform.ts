@@ -16,22 +16,6 @@ export interface OpenedFile extends StoredFile {
   content: string
 }
 
-/** The words of the dialogs the desktop app shows itself, in the user's language. */
-export interface DialogLabels {
-  /** Asked before closing a window with unsaved changes. */
-  unsaved: string
-  discard: string
-  cancel: string
-  /** Asked the first time the assistant reaches a service that is not on this computer; {origin} is its address. */
-  connect: string
-  connectDetail: string
-  allow: string
-  deny: string
-  /** Asked before a Home Assistant token may be sent to an address not on this computer; {url} is it. */
-  connectHome: string
-  connectHomeDetail: string
-}
-
 export interface Platform {
   /** True in the desktop app, which can reach programs and local services a web page cannot. */
   desktop: boolean
@@ -56,8 +40,8 @@ export interface Platform {
   agentBridge?: AgentBridge
   /** Desktop only: tells the window whether the interface is dark, and whether that is the system's choice, for the system's buttons and dialogs. */
   setTheme?(dark: boolean, followsSystem: boolean): void
-  /** The words of the questions the desktop app asks itself: before closing with unsaved changes, before reaching a new service. */
-  setDialogLabels(labels: DialogLabels): void
+  /** The language of the questions the desktop app asks itself (`dialogTexts.ts`): before closing with unsaved changes, before reaching a new service. */
+  setDialogLanguage(language: string): void
   /**
    * Desktop only: the proxy the app's network goes through, as typed in Preferences › AI (`''`
    * follows the system). Resolves to false when the address is not understood.
@@ -220,7 +204,7 @@ function createBrowserPlatform(): Platform {
   return {
     desktop: false,
     // The browser asks its own question when a page with unsaved changes is closed.
-    setDialogLabels: () => {},
+    setDialogLanguage: () => {},
     async open(extensions) {
       const file = await pickFile(extensions)
       return file && { name: file.name, content: await file.text(), token: null }

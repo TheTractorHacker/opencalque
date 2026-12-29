@@ -110,6 +110,27 @@ export function isFileName(name: string): boolean {
   return FILE.test(name) && !name.includes('..')
 }
 
+/**
+ * The most values a JSON text may hold. Parsed, each takes memory many times its bytes: 5 MB of
+ * empty lists took 150 MB, and a whole file of them would stop the server.
+ */
+const MAX_JSON_VALUES = 4_000_000
+
+/** Whether a JSON text holds more values than that: counted by what opens and separates them, outside strings, before anything is parsed. */
+function tooManyValues(content: Buffer): boolean {
+  let count = 0
+  let quoted = false
+  for (let i = 0; i < content.length; i++) {
+    const byte = content[i]
+    if (quoted) {
+      if (byte === 0x5c) i++
+      else if (byte === 0x22) quoted = false
+    } else if (byte === 0x22) quoted = true
+    else if ((byte === 0x2c || byte === 0x5b || byte === 0x7b) && ++count > MAX_JSON_VALUES) return true
+  }
+  return false
+}
+
 /** Throws unless the content is what its extension says: a drawing, JSON, or UTF-8 text. */
 export function checkContent(name: string, content: Buffer): void {
   let text: string
@@ -122,6 +143,7 @@ export function checkContent(name: string, content: Buffer): void {
     if (text.includes('\0')) throw new Error('The CSV file holds binary data.')
     return
   }
+  if (tooManyValues(content)) throw new Error('The file holds more values than can be read.')
   let json: unknown
   try {
     json = JSON.parse(text)
@@ -519,6 +541,7 @@ export async function createHomeosServer(options: ServerOptions): Promise<Homeos
     })
   const readJson = async (req: IncomingMessage, limit = SMALL_BODY) => {
     const body = await readBody(req, limit)
+    if (tooManyValues(body)) throw new HttpError(413, 'The request holds more values than can be read.')
     let value: unknown
     try {
       value = JSON.parse(body.toString('utf8'))

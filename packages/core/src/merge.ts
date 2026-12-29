@@ -24,6 +24,8 @@ const NEAR = 0.01
 const ASIDE = 0.05
 /** The side of a cell of the index of shapes, in mm: about a wall's length. */
 const CELL = 2000
+/** A shape or a stretch over more cells than this is not listed in them: coordinates come from a file, unbounded. */
+const MOST_CELLS = 4096
 
 /**
  * How far apart, in mm, two faces may be and still meet: a plan drawn by hand or traced is out by
@@ -49,11 +51,16 @@ export interface Mass {
   shapes: Shape[]
   bounds: Bounds[]
   cells: Map<string, number[]>
+  /** Shapes over too many cells to be listed in them, looked at every time. */
+  wide: number[]
 }
 
-const cellsOf = (b: Bounds): string[] => {
+/** The cells a box covers; null when they are too many to list. */
+const cellsOf = (b: Bounds): string[] | null => {
+  const [x0, x1, y0, y1] = [Math.floor(b.minX / CELL), Math.floor(b.maxX / CELL), Math.floor(b.minY / CELL), Math.floor(b.maxY / CELL)]
+  if (!((x1 - x0 + 1) * (y1 - y0 + 1) <= MOST_CELLS)) return null
   const keys: string[] = []
-  for (let x = Math.floor(b.minX / CELL); x <= Math.floor(b.maxX / CELL); x++) for (let y = Math.floor(b.minY / CELL); y <= Math.floor(b.maxY / CELL); y++) keys.push(`${x},${y}`)
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) keys.push(`${x},${y}`)
   return keys
 }
 
@@ -65,21 +72,25 @@ export function massOf(shapes: { points: Vec2[]; key?: string }[]): Mass {
   const kept = shapes.flatMap((shape, rank): Shape[] => (shape.points.length > 2 ? [{ points: shape.points, key: shape.key ?? '', rank }] : []))
   const bounds = kept.map((shape) => boundsOfPoints(shape.points)!)
   const cells = new Map<string, number[]>()
+  const wide: number[] = []
   bounds.forEach((b, i) => {
-    for (const key of cellsOf(b)) {
+    const covered = cellsOf(b)
+    if (!covered) wide.push(i)
+    for (const key of covered ?? []) {
       const list = cells.get(key)
       if (list) list.push(i)
       else cells.set(key, [i])
     }
   })
-  return { shapes: kept, bounds, cells }
+  return { shapes: kept, bounds, cells, wide }
 }
 
 /** The shapes whose box comes within `margin` of the box around a and b. */
 function near(mass: Mass, a: Vec2, b: Vec2, margin: number): Shape[] {
   const box = { minX: Math.min(a.x, b.x) - margin, minY: Math.min(a.y, b.y) - margin, maxX: Math.max(a.x, b.x) + margin, maxY: Math.max(a.y, b.y) + margin }
-  const found = new Set<number>()
-  for (const key of cellsOf(box)) for (const i of mass.cells.get(key) ?? []) found.add(i)
+  const covered = cellsOf(box)
+  const found = new Set<number>(covered ? mass.wide : mass.shapes.keys())
+  for (const key of covered ?? []) for (const i of mass.cells.get(key) ?? []) found.add(i)
   return [...found]
     .sort((i, j) => i - j)
     .filter((i) => mass.bounds[i].minX <= box.maxX && mass.bounds[i].maxX >= box.minX && mass.bounds[i].minY <= box.maxY && mass.bounds[i].maxY >= box.minY)

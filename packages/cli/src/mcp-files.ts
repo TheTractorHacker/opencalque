@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { chmodSync, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, extname, resolve } from 'node:path'
 import { applyEdit, createDocument, DRAWING_TOOLS, pagesOf, planOfPage, readDocument, runDrawingTool, serializeDocument, type Document, type DrawingHost, type Registry, type ToolOutcome, type ToolSpec } from '@opencalque/core'
 import { schema, text, type Backend } from './mcp'
@@ -21,9 +22,17 @@ const OPEN_DRAWING: ToolSpec = {
 
 /** Writes by replacing, so that a drawing is never left half written. */
 function writeDrawing(path: string, doc: Document): void {
-  const temporary = `${path}.tmp`
-  writeFileSync(temporary, serializeDocument(doc))
-  renameSync(temporary, path)
+  // A name nobody can have made beforehand, and never one that is there: a link left beside a
+  // drawing would otherwise have what it points to written over.
+  const temporary = `${path}.${randomBytes(8).toString('hex')}.tmp`
+  const mode = process.platform !== 'win32' && existsSync(path) ? statSync(path).mode & 0o777 : undefined
+  try {
+    writeFileSync(temporary, serializeDocument(doc), { flag: 'wx', ...(mode === undefined ? {} : { mode }) })
+    if (mode !== undefined) chmodSync(temporary, mode)
+    renameSync(temporary, path)
+  } finally {
+    rmSync(temporary, { force: true })
+  }
 }
 
 /** Drawings on disk. Each call reads the file again, so that what someone else saved is what is edited. */

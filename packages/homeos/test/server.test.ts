@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createHomeosServer, isFileName, optionsFromEnv, type HomeosServer, type ServerOptions } from '../src/node/server'
+import { checkContent, createHomeosServer, isFileName, optionsFromEnv, type HomeosServer, type ServerOptions } from '../src/node/server'
 
 // The real file system, with fsync watched.
 vi.mock('node:fs', async (original) => {
@@ -554,4 +554,10 @@ describe('what must not be lost or made up', () => {
     await submit({ preventDefault: () => {} })
     expect(output.textContent).toMatch(/failed/i)
   })
+})
+
+it('refuses, before parsing it, a JSON file of more values than would fit in memory', () => {
+  expect(() => checkContent('a.json', Buffer.from(`[${'[],'.repeat(2_100_000)}[]]`))).toThrow(/more values/)
+  // Commas and brackets in a string are only its text, after a quote within it too.
+  expect(() => checkContent('a.json', Buffer.from(JSON.stringify({ text: `\\"${',[{'.repeat(2_100_000)}` })))).not.toThrow()
 })

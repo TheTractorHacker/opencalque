@@ -4,6 +4,16 @@ What changed in each version of HomeOS Planner (and, before 3.0.0, of OpenCalque
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
+## 3.2.1 — 2026-12-29
+
+### Fixed
+- Security: Home Assistant is reached without the proxy set in Preferences › AI (it follows the system's), so its token never goes to it.
+- Security: the desktop app writes the words of its own permission dialogs, follows no redirect for the assistant, and the packaged app loads no other page than its own.
+- Security: a hostile DXF or drawing can no longer freeze the app or run it out of memory; names in the quantities CSV cannot run as spreadsheet formulas; an added extension cannot replace the objects that come with the app.
+- Security: saving keeps a file's permissions; the file server for agents writes through no link; `opencalque import` takes pictures from outside the DXF's folder only with `--outside-pictures`.
+- Security: the self-hosted server refuses JSON files and requests of more than four million values.
+- The web app's offline copy is no longer replaced by another page of the site, and the site cannot be shown in a frame.
+
 ## 3.2.0 — 2026-12-29
 
 ### New

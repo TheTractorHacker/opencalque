@@ -42,7 +42,8 @@ It listens on 127.0.0.1:8787 and keeps its data in `./homeos-data`.
 The server speaks plain HTTP. Put a TLS reverse proxy in front, set `HOMEOS_ORIGIN=https://your.name`
 and `HOMEOS_SECURE=1`, and have the proxy pass `Host` unchanged and allow bodies as large as a backup.
 Set `HOMEOS_TRUST_PROXY=1` only if the proxy sets `X-Forwarded-For` and nothing else can reach the port,
-otherwise all clients share one login limit.
+otherwise all clients share one login limit: behind a proxy, or Docker's port forwarding, twenty wrong
+passwords from anyone then keep everyone out for a quarter of an hour.
 
 ## Accounts and roles
 

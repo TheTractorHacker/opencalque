@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -116,6 +116,18 @@ describe('an agent working on a file over MCP', () => {
     expect(JSON.parse((await call('describe_drawing')).text).name).toBe('First')
     writeFileSync(file, serializeDocument(createDocument('Second')))
     expect(JSON.parse((await call('describe_drawing')).text).name).toBe('Second')
+  })
+
+  it.skipIf(process.platform === 'win32')('writes nothing through a link left beside a drawing', async () => {
+    const victim = join(folder, 'victim.txt')
+    const file = join(folder, 'linked.opencalque')
+    writeFileSync(victim, 'untouched')
+    writeFileSync(file, serializeDocument(createDocument()))
+    symlinkSync(victim, `${file}.tmp`)
+    const { call } = await connected(fileBackend(file, registry))
+    expect((await call('apply_operations', { operations: walls })).isError).toBeUndefined()
+    expect(readFileSync(victim, 'utf8')).toBe('untouched')
+    expect(lstatSync(file).isSymbolicLink()).toBe(false)
   })
 
   it('opens and writes only drawings', async () => {
@@ -287,6 +299,26 @@ describe('the command line', { timeout: 30_000 }, () => {
     const saved = parseDocument(JSON.parse(readFileSync(file, 'utf8')))
     expect(saved.nodes[result.page]).toMatchObject({ type: 'page', name: 'Electrical' })
     expect(cli('sheet', 'astronaut', file).stderr).toContain('no trade called')
+  })
+
+  it('takes a picture from outside the folder of a DXF only when told to', () => {
+    const inside = join(folder, 'dxf')
+    mkdirSync(join(inside, 'pictures'), { recursive: true })
+    const header = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1])
+    writeFileSync(join(folder, 'private.png'), header)
+    writeFileSync(join(inside, 'pictures', 'own.png'), header)
+    const assets = (path: string, ...flags: string[]) => {
+      const source = join(inside, 'plan.dxf')
+      writeFileSync(source, ['0', 'SECTION', '2', 'ENTITIES', '0', 'IMAGE', '340', 'D1', '10', '0', '20', '0', '11', '1', '21', '0', '12', '0', '22', '1', '13', '1', '23', '1', '0', 'ENDSEC',
+        '0', 'SECTION', '2', 'OBJECTS', '0', 'IMAGEDEF', '5', 'D1', '1', path, '0', 'ENDSEC', '0', 'EOF'].join('\n'))
+      const drawing = join(inside, 'into.opencalque')
+      rmSync(drawing, { force: true })
+      expect(cli('import', drawing, source, ...flags).status).toBe(0)
+      return Object.keys(parseDocument(JSON.parse(readFileSync(drawing, 'utf8'))).assets ?? {}).length
+    }
+    expect(assets('pictures/own.png')).toBe(1)
+    expect(assets('../private.png')).toBe(0)
+    expect(assets('../private.png', '--outside-pictures')).toBe(1)
   })
 
   it('says a drawing with nothing wrong is fine', () => {

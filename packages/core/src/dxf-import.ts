@@ -10,6 +10,11 @@ const UNITS: Record<number, number> = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000 
 
 /** Past this many objects a file is cut short: an editor of plans is not meant for a survey of a city. */
 export const DXF_LIMIT = 20000
+/**
+ * The most pairs of a file gone through in one import, a block counted each time it is placed: blocks
+ * that place blocks many times over make no object for the limit above to count, and would never end.
+ */
+const DXF_WORK = 20_000_000
 
 /** A picture a DXF refers to: the file itself, as an asset would hold it. */
 export interface DxfPicture {
@@ -161,9 +166,12 @@ function formatted(raw: string): Said {
 }
 
 /** The points of a curve given by control points and knots, as a spline in a DXF is. Weights are not read. */
+/** The highest degree a spline is drawn at; one above it is drawn through its control points. */
+const MAX_DEGREE = 25
+
 function splinePoints(degree: number, knots: number[], control: Vec2[]): Vec2[] {
   const count = control.length
-  if (count <= degree || knots.length < count + degree + 1) return control
+  if (!(degree >= 1 && degree <= MAX_DEGREE) || count <= degree || knots.length < count + degree + 1) return control
   const point = (t: number): Vec2 => {
     let k = degree
     while (k < count - 1 && knots[k + 1] <= t) k++
@@ -188,7 +196,8 @@ function splinePoints(degree: number, knots: number[], control: Vec2[]): Vec2[] 
 
 /** Points along an arc of an ellipse, from one angle of its own to another, in radians. */
 function sweep(centre: Vec2, major: Vec2, ratio: number, from: number, to: number): Vec2[] {
-  const steps = Math.max(2, Math.ceil(Math.abs(to - from) / (Math.PI / 24)))
+  // Two full turns at most: angles come from the file.
+  const steps = Math.max(2, Math.min(96, Math.ceil(Math.abs(to - from) / (Math.PI / 24))))
   return Array.from({ length: steps + 1 }, (_, i) => {
     const t = from + ((to - from) * i) / steps
     return { x: centre.x + major.x * Math.cos(t) - major.y * ratio * Math.sin(t), y: centre.y + major.y * Math.cos(t) + major.x * ratio * Math.sin(t) }
@@ -463,6 +472,7 @@ export function dxfOps(doc: Document, parent: string, text: string, options: Dxf
   }
 
   let count = 0
+  let work = 0
   const unread = new Set<Entity>()
 
   /** A text, anchored as ours are: at the left end, the middle or the right end of its first baseline. */
@@ -509,18 +519,25 @@ export function dxfOps(doc: Document, parent: string, text: string, options: Dxf
     const sources: string[] = []
     const take = (code: number): string | undefined => (list[i]?.[0] === code ? list[i++][1] : undefined)
     const value = (code: number) => parseFloat(take(code) ?? '0')
-    const outlineCount = i === -1 ? 0 : value(91)
-    for (let n = 0; n < outlineCount; n++) {
+    // A count the file says is never more than the pairs left, and a list ends where its codes do.
+    const many = (code: number) => Math.min(value(code) || 0, list.length - Math.max(0, i))
+    const items = <T>(count: number, code: number, read: () => T): T[] => {
+      const out: T[] = []
+      while (out.length < count && list[i]?.[0] === code) out.push(read())
+      return out
+    }
+    const outlineCount = i === -1 ? 0 : many(91)
+    for (let n = 0; n < outlineCount && list[i]?.[0] === 92; n++) {
       const flags = value(92)
       let points: Vec2[] = []
       if (flags & 2) {
         const curved = value(72)
         const closed = value(73)
-        const corners: Corner[] = Array.from({ length: value(93) }, () => ({ x: value(10), y: value(20), bulge: curved ? value(42) : 0 }))
+        const corners: Corner[] = items(many(93), 10, () => ({ x: value(10), y: value(20), bulge: curved ? value(42) : 0 }))
         points = straightened(corners, closed !== 0)
       } else {
-        const edges = value(93)
-        for (let edge = 0; edge < edges; edge++) {
+        const edges = many(93)
+        for (let edge = 0; edge < edges && list[i]?.[0] === 72; edge++) {
           const kind = value(72)
           if (kind === 1) points.push({ x: value(10), y: value(20) }, { x: value(11), y: value(21) })
           else if (kind === 2 || kind === 3) {
@@ -535,21 +552,20 @@ export function dxfOps(doc: Document, parent: string, text: string, options: Dxf
           } else if (kind === 4) {
             const degree = value(94)
             i += 2 // whether it is rational, whether it closes
-            const [knotCount, controlCount] = [value(95), value(96)]
-            const knots = Array.from({ length: knotCount }, () => value(40))
-            const control = Array.from({ length: controlCount }, () => {
+            const [knotCount, controlCount] = [many(95), many(96)]
+            const knots = items(knotCount, 40, () => value(40))
+            const control = items(controlCount, 10, () => {
               const p = { x: value(10), y: value(20) }
               take(42)
               return p
             })
-            const fits = Array.from({ length: value(97) }, () => ({ x: value(11), y: value(21) }))
+            const fits = items(many(97), 11, () => ({ x: value(11), y: value(21) }))
             for (const code of [12, 22, 13, 23]) take(code)
             points.push(...(control.length ? splinePoints(degree, knots, control) : fits))
           } else break
         }
       }
-      const sourceCount = value(97)
-      for (let s = 0; s < sourceCount; s++) sources.push(take(330) ?? '')
+      for (const source of items(many(97), 330, () => take(330)!)) sources.push(source)
       // Edges repeat the point they share, and the last comes back to the first.
       points = points.filter((p, k) => k === 0 || dist(p, points[k - 1]) > 1e-9)
       if (points.length > 1 && dist(points[0], points[points.length - 1]) < 1e-9) points.pop()
@@ -560,7 +576,9 @@ export function dxfOps(doc: Document, parent: string, text: string, options: Dxf
     for (i = list.findIndex(([code]) => code === 78); i !== -1 && i < list.length; i++) {
       if (list[i][0] !== 53) continue
       const angle = parseFloat(list[i][1])
-      const step = { x: parseFloat(list.slice(i).find(([code]) => code === 45)?.[1] ?? '0'), y: parseFloat(list.slice(i).find(([code]) => code === 46)?.[1] ?? '0') }
+      // The step follows its angle at once: looked for there only, not through the rest of the entity.
+      const next = list.slice(i, i + 8)
+      const step = { x: parseFloat(next.find(([code]) => code === 45)?.[1] ?? '0'), y: parseFloat(next.find(([code]) => code === 46)?.[1] ?? '0') }
       families.push({ angle, gap: Math.abs(-Math.sin((angle * Math.PI) / 180) * step.x + Math.cos((angle * Math.PI) / 180) * step.y) })
     }
     const paper = list.findIndex(([code, word]) => code === 1001 && word === 'HATCHBACKGROUNDCOLOR')
@@ -845,7 +863,7 @@ export function dxfOps(doc: Document, parent: string, text: string, options: Dxf
   const placed = (entity: Entity, ctx: Context, where: Vec2): Made[] | null => {
     const name = first(entity, 2) ?? ''
     const held = blocks.get(name)
-    if (!held || ctx.depth > 8) return null
+    if (!held || ctx.depth > 8 || work > DXF_WORK) return null
     const local = mul(shift(where.x, where.y), mul(turned(number(entity, 50)), mul([number(entity, 41, 1), 0, 0, number(entity, 42, 1), 0, 0], shift(-held.base.x, -held.base.y))))
     const inside = every(held.entities, { ...ctx, m: mul(ctx.m, local), layer: layerName(entity, ctx), color: tint(entity, ctx), weight: weight(entity, ctx), depth: ctx.depth + 1 })
     if (inside.length < 2) return inside
@@ -858,8 +876,10 @@ export function dxfOps(doc: Document, parent: string, text: string, options: Dxf
     const out: Made[] = []
     for (let i = 0; i < list.length; i++) {
       const entity = list[i]
+      // Counted before anything is left out: what is skipped is gone through all the same.
+      work += Math.max(8, entity.pairs.length)
       if (ctx.frozen?.has(first(entity, 8) ?? '') || frames.has(first(entity, 5) ?? '-')) continue
-      if (count >= DXF_LIMIT) {
+      if (count >= DXF_LIMIT || work > DXF_WORK) {
         unread.add(entity)
         continue
       }

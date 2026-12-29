@@ -1,14 +1,19 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, safeStorage, session, shell, type WebContents } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
-import { appendFile, copyFile, mkdir, readdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
+import { appendFile, copyFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { agentCommand, startBridge, type Bridge } from './bridge'
+import { claudeArgs } from './claudeArgs'
+import { dialogWords } from './dialogWords'
 import { createEnergyPlus } from './energyPlus'
 import { createHomeAssistant } from './homeAssistant'
+import type { HaFetch } from '@opencalque/homeos/ha'
 import { FIELD_EDITS, FIRST_MENUS, menuTemplate } from './menu'
 import { proxyConfig } from './proxy'
-import { withExtension } from './savePath'
+import { homeFetch, windowRequest } from './requests'
+import { agentsProfile, withExtension } from './savePath'
+import { writeSafely } from './writeSafely'
 
 // Under test, on a computer someone is working at: the window is shown, so that the page runs as it
 // does for a person, but off the screen, out of the taskbar and without taking the focus. Windows
@@ -24,23 +29,13 @@ const askOnClose = !inBackground || process.env.OPENCALQUE_ASK_ON_CLOSE === '1'
 
 // Started by an agent (mcp.ts): no window, and a profile of its own, to leave the running app's alone.
 const servingAgents = process.argv.includes('--mcp')
-if (servingAgents) app.setPath('userData', join(app.getPath('temp'), 'homeos-planner-mcp'))
+if (servingAgents) app.setPath('userData', agentsProfile(app.getPath('appData')))
 
 // Files the user chose in a dialog or launched the app with. The window may only write to these.
 const granted = new Set<string>()
 let dirty = false
-// The words of the app's own dialogs. The window supplies them in the user's language once it has loaded.
-let labels = {
-  unsaved: 'You have unsaved changes.',
-  discard: 'Discard changes',
-  cancel: 'Cancel',
-  connect: 'Let the assistant connect to {origin}?',
-  connectDetail: 'HomeOS Planner reaches an AI service only at an address set in Preferences. Allow it if you entered this address yourself.',
-  allow: 'Allow',
-  deny: 'Do not allow',
-  connectHome: 'Send the Home Assistant token to {url}?',
-  connectHomeDetail: 'The app will only read from it. Allow it if you entered this address yourself.',
-}
+// The words of the app's own dialogs, in the language the window names once it has loaded ('app:language').
+let labels = dialogWords('en')
 /** The runs of the Claude CLI under way: the Assistant's, and an expert's beside it. */
 const claudes = new Set<ChildProcess>()
 
@@ -104,35 +99,6 @@ function closeAnswered(win: BrowserWindow, close: boolean): void {
   if (!close) return
   leaving.add(win.webContents)
   win.close()
-}
-
-/**
- * Writes a file so that it is never left half-written, whatever happens while it is being
- * written (the app stopped, the computer switched off, the disk full): the content goes to a file
- * beside it, which then takes its place in one step. The file that was there stays whole until then.
- */
-async function writeSafely(path: string, content: string | Uint8Array): Promise<void> {
-  // A link is followed, so that the file it points to is replaced, not the link.
-  const target = await realpath(path).catch(() => path)
-  const temporary = join(dirname(target), `.${basename(target)}.${process.pid}-${Date.now()}.tmp`)
-  await writeFile(temporary, content)
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await rename(temporary, target)
-    } catch (error) {
-      // On Windows a program that has the file open for a moment (a cloud folder synchronising it, an
-      // antivirus reading it) makes the replacement fail: it is tried again, and in the end the file
-      // is written over in place, which is what saving did before, rather than not saved at all.
-      const code = (error as NodeJS.ErrnoException).code ?? ''
-      if (attempt < 5 && ['EPERM', 'EBUSY', 'EACCES'].includes(code)) {
-        await new Promise((done) => setTimeout(done, 100 * attempt))
-        continue
-      }
-      await unlink(temporary).catch(() => {})
-      if (!['EPERM', 'EBUSY', 'EACCES', 'EXDEV'].includes(code)) throw error
-      return writeFile(target, content)
-    }
-  }
 }
 
 /** Where the drawings are copied before this app first writes over them. */
@@ -229,9 +195,7 @@ async function runClaude(input: { prompt: string; session?: string; model?: stri
   await mkdir(cwd, { recursive: true })
   // A path relative to the folder, so that no path of this computer goes on the command line the shell reads.
   await writeFile(join(cwd, 'settings.json'), JSON.stringify({ showThinkingSummaries: true }))
-  const args = ['-p', ...(withPictures ? ['--input-format', 'stream-json'] : []), '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--settings', 'settings.json', '--restricted', '--strict-mcp-config', '--disable-slash-commands']
-  if (input.session && /^[\w-]+$/.test(input.session)) args.push('--resume', input.session)
-  if (input.model && /^[\w.[\]-]+$/.test(input.model)) args.push('--model', input.model)
+  const args = claudeArgs(input, withPictures)
   return new Promise((done, fail) => {
     // On Windows the CLI is a .cmd or .exe found through the shell's PATH lookup.
     const child = spawn('claude', args, { cwd, shell: process.platform === 'win32', windowsHide: true })
@@ -331,7 +295,7 @@ const homeAssistant = createHomeAssistant({
   canEncrypt,
   encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
   decrypt: (text) => safeStorage.decryptString(Buffer.from(text, 'base64')),
-  fetch: (url, init) => net.fetch(url, { ...init, credentials: 'omit' }),
+  fetch: homeFetch<Parameters<HaFetch>[1], Awaited<ReturnType<HaFetch>>>((name) => session.fromPartition(name)),
   async allow(url) {
     const { response } = await dialog.showMessageBox({ type: 'question', message: labels.connectHome.replace('{url}', url), detail: labels.connectHomeDetail, buttons: [labels.allow, labels.deny], defaultId: 1, cancelId: 1 })
     return response === 0
@@ -341,7 +305,8 @@ const homeAssistant = createHomeAssistant({
 /** EnergyPlus runs (energyPlus.ts), of the program the person picked. */
 const energyPlus = createEnergyPlus({
   file: join(app.getPath('userData'), 'energyplus.json'),
-  async pick(kind, title) {
+  async pick(kind) {
+    const title = kind === 'weather' ? labels.chooseWeather : labels.chooseEnergyPlus
     const filters = kind === 'weather' ? [{ name: 'EPW', extensions: ['epw'] }] : process.platform === 'win32' ? [{ name: 'EnergyPlus', extensions: ['exe'] }] : []
     const result = await dialog.showOpenDialog({ title, properties: ['openFile'], filters })
     return result.canceled ? null : (result.filePaths[0] ?? null)
@@ -488,8 +453,9 @@ function createWindow(): void {
     askBeforeClosing(win)
   })
 
-  // `electron-vite dev` serves the web app with hot reload; a build loads it from disk.
-  if (process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
+  // `electron-vite dev` serves the web app with hot reload; a build loads it from disk. The packaged
+  // app never does: the page named would have the preload's keys, files and network.
+  if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) win.loadURL(process.env.ELECTRON_RENDERER_URL)
   else win.loadFile(join(__dirname, '../renderer/index.html'))
 
   // Smoke test hook: OPENCALQUE_SCREENSHOT=<file.png> saves a picture of the window, then quits.
@@ -630,12 +596,13 @@ app.whenReady().then(() => {
     if (FIELD_EDITS.includes(action as (typeof FIELD_EDITS)[number])) event.sender[action as (typeof FIELD_EDITS)[number]]()
   })
 
-  ipcMain.on('app:labels', (_, given: Partial<typeof labels>) => {
-    for (const key of Object.keys(labels) as (keyof typeof labels)[]) if (typeof given[key] === 'string') labels[key] = given[key]
+  ipcMain.on('app:language', (_, language: unknown) => {
+    labels = dialogWords(language)
   })
 
-  // The proxy of the app's network, from Preferences › AI (`proxy.ts`): everything the app reaches
-  // goes through it, the assistant and the check for a new version alike. An address that is not
+  // The proxy of the app's network, from Preferences › AI (`proxy.ts`): what the app reaches goes
+  // through it, the assistant and the check for a new version alike, but not Home Assistant, which
+  // has a session of its own (`requests.ts`). An address that is not
   // understood leaves the network as it was and says so to the window.
   ipcMain.handle('app:proxy', async (_event, address: string) => {
     try {
@@ -655,8 +622,10 @@ app.whenReady().then(() => {
     const abort = new AbortController()
     if (typeof stream === 'number') streams.set(stream, abort)
     try {
-      // A request without a body (GET) must not be given one, even an empty one.
-      const response = await net.fetch(url, { ...(init.body ? init : { method: init.method, headers: init.headers }), signal: abort.signal })
+      const response = await net.fetch(url, windowRequest(init, abort.signal)).catch((error: Error) => {
+        if (!/redirect/i.test(error.message)) throw error
+        throw new Error(`${new URL(url).origin} sends the request on to another address. Enter the final address in Preferences.`)
+      })
       if (typeof stream !== 'number' || !response.ok || !response.body) return { status: response.status, body: await response.text() }
       // Handed to the window as it comes, so that a model's reply shows as it is written.
       let body = ''

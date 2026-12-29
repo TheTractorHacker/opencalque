@@ -71,7 +71,7 @@ function cornerSofaCells(l: number, r: number, d: number) {
   const back = SOFA_BACK
   const inner = back + 172
   const along = (from: number, to: number) => {
-    const n = Math.max(1, Math.round((to - from) / SOFA_SEAT))
+    const n = count((to - from) / SOFA_SEAT)
     return Array.from({ length: n }, (_, i) => [from + ((to - from) * i) / n, from + ((to - from) * (i + 1)) / n] as const)
   }
   const top = along(d, l - SOFA_ARM)

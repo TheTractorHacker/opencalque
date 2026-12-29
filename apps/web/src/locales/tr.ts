@@ -3026,4 +3026,5 @@ export const tr: Record<string, string> = {
   "It is not on the sill: its underside is {height} above the floor, the sill {sill}.": "Denizliğe oturmuyor: altı zeminden {height} yukarıda, denizlik {sill}.",
   "Sit on the sill": "Denizliğe oturt",
   "Sit all {n} units on their sills": "{n} cihazın tümünü denizliklerine oturt",
+  "This extension was not installed: it would replace what is part of the app ({kinds}).": "Bu eklenti yüklenmedi: uygulamanın parçası olan öğelerin yerini alacaktı ({kinds}).",
 }
