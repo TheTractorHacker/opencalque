@@ -2746,6 +2746,7 @@ export const zh: Record<string, string> = {
   'Starting the solver…': '正在启动求解器…',
   'Press Run to see the air move.': '按“运行”查看气流。',
   'The setup was changed. Run again to see its effect.': '设置已更改。请重新运行以查看效果。',
+  'Cores used: {n}': '使用的核心数：{n}',
   'Settled after {s} s of air.': '模拟 {s} 秒后趋于稳定。',
   'Stopped at {s} s of air, before it settled.': '在 {s} 秒时停止，尚未稳定。',
   'OpenFOAM': 'OpenFOAM',

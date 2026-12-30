@@ -7,11 +7,13 @@ import {
   flowSetupFromDocument,
   readFlowModel,
   sampleField,
+  steadyOnAverage,
   validateFlowSetup,
   type FlowField,
   type FlowOpening,
   type FlowSetup,
   type FlowSolver,
+  type FlowWindowMeans,
 } from '../src/airflow'
 import { buildOpenFoamCase, type CfdHeat, type CfdRoomInput } from '../src/cfd'
 
@@ -174,6 +176,18 @@ describe('airflow solver', () => {
       expect(solver.diagnostics().inflowM3s).toBeCloseTo(0.15, 9)
       expect(solver.diagnostics().wallLeakM3s).toBe(0)
     }
+  }, 60000)
+
+  it('settles on its averages where the jet never stops swaying', () => {
+    const jet = supply({ centreMm: { x: 0, y: 1250, z: 2200 }, widthMm: 400, flowM3s: 0.2, temperatureC: 13 })
+    const out = back({ centreMm: { x: 3500, y: 0, z: 1200 }, normal: { x: 0, y: 1, z: 0 }, widthMm: 400, heightMm: 250 })
+    const solver = createFlowSolver(room({ outline: rectangle(7000, 2500), surfaceWm2K: 3, openings: [jet, out], heat: [heater(1200, 5500, 1250)] }))
+    let last = solver.step()
+    while (!last.settled && last.timeS < 400) last = solver.step()
+    expect(last.settled).toBe(true)
+    // Still changing from window to window, so only its averages say it is steady.
+    expect(last.change).toBeGreaterThan(0.12)
+    expect(last.timeS).toBeGreaterThanOrEqual(180)
   }, 60000)
 
   it('never says settled while a closed room with heat keeps warming', () => {
@@ -757,5 +771,31 @@ describe('air leakage', () => {
     const air = [...field.temperature].filter((_, i) => !field.solid[i])
     expect(air.reduce((sum, v) => sum + v, 0) / air.length).toBeCloseTo(10 + 60 / ((18.75 * 1206) / 3600), 0)
     expect(solver.diagnostics().leakW).toBeCloseTo(-60, -1)
+  })
+})
+
+describe('a swaying flow, judged by its averages', () => {
+  /** `seconds` of 4 s windows, of one room in one space of air. */
+  const history = (seconds: number, temperature: (t: number) => number, speed: (t: number) => number = () => 0.3, off: (t: number) => number = () => 0): FlowWindowMeans[] =>
+    Array.from({ length: seconds / 4 }, (_, n) => {
+      const t = 4 * (n + 1)
+      return { endS: t, durationS: 4, temperatureC: [temperature(t)], speedMs: [speed(t)], offK: [off(t)] }
+    })
+  const swing = (t: number) => Math.sin((2 * Math.PI * t) / 100)
+
+  it('is steady when it swings about a level that stays', () => {
+    const windows = history(400, (t) => 15 + 0.25 * swing(t), (t) => 0.34 + 0.03 * swing(t), (t) => 0.3 * swing(t))
+    expect(steadyOnAverage(windows)).toBe(true)
+    // Not before there are three whole blocks to compare.
+    expect(steadyOnAverage(windows.slice(0, 40))).toBe(false)
+  })
+
+  it('is not while the room still warms, the air still gathers speed, or the heat does not balance', () => {
+    expect(steadyOnAverage(history(400, (t) => 15 + 0.003 * t + 0.25 * swing(t)))).toBe(false)
+    // Coming to a level slowly: not before it is all but there.
+    expect(steadyOnAverage(history(400, (t) => 20 - 5 * Math.exp(-t / 200)))).toBe(false)
+    expect(steadyOnAverage(history(400, () => 15, (t) => 0.2 + 0.0003 * t))).toBe(false)
+    expect(steadyOnAverage(history(400, () => 15, undefined, () => 0.4))).toBe(false)
+    expect(steadyOnAverage([])).toBe(false)
   })
 })

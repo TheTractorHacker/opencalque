@@ -26,6 +26,7 @@ export interface FlowStep {
   maxSpeedMs: number
   /** How much the flow and temperature still change, averaged window over window (relative); 1 until two windows are done. */
   change: number
+  /** Still from window to window, or steady on average (`steadyOnAverage`). */
   settled: boolean
 }
 
@@ -47,6 +48,40 @@ export interface FlowDiagnostics {
   pressureIterations: number
   /** The temperature each supply with a `sensibleW` blows at now, by opening id. */
   supplyC?: Record<string, number>
+}
+
+/** One window of a run: where it ends and how long it is, s; the mean temperature and speed of each room; how far each space of air is from its heat balance, K. */
+export interface FlowWindowMeans {
+  endS: number
+  durationS: number
+  temperatureC: ArrayLike<number>
+  speedMs: ArrayLike<number>
+  offK: ArrayLike<number>
+}
+
+/**
+ * Whether a flow that never stops changing is steady on average: over the last blocks of time, each
+ * longer the longer it has run, no room's temperature or mean speed drifts, and the heat balances on
+ * average. A room still warming or cooling differs from block to block, or stays out of balance.
+ */
+export function steadyOnAverage(windows: readonly FlowWindowMeans[]): boolean {
+  const now = windows[windows.length - 1]?.endS ?? 0
+  const length = Math.max(BLOCK_S, now * BLOCK_SHARE)
+  // Whole blocks only, the first one past the start.
+  if (now < BLOCKS * length) return false
+  const blocks = Array.from({ length: BLOCKS }, (_, k) => windows.filter((w) => w.endS > now - (k + 1) * length && w.endS <= now - k * length))
+  if (blocks.some((block) => !block.length)) return false
+  /** The mean of one figure over each block, weighted by the windows' lengths. */
+  const means = (of: (w: FlowWindowMeans) => number) => blocks.map((block) => block.reduce((sum, w) => sum + of(w) * w.durationS, 0) / block.reduce((sum, w) => sum + w.durationS, 0))
+  const spread = (v: number[]) => Math.max(...v) - Math.min(...v)
+  const { temperatureC, offK } = windows[windows.length - 1]
+  for (let room = 0; room < temperatureC.length; room++) {
+    if (spread(means((w) => w.temperatureC[room])) > STEADY_C) return false
+    const speed = means((w) => w.speedMs[room])
+    if (spread(speed) > Math.max(STEADY_SPEED_MS, (STEADY_SPEED_SHARE * speed.reduce((a, b) => a + b)) / speed.length)) return false
+  }
+  for (let zone = 0; zone < offK.length; zone++) if (means((w) => w.offK[zone]).some((off) => !(Math.abs(off) < 0.25))) return false
+  return true
 }
 
 export interface FlowSolver {
@@ -76,6 +111,25 @@ export interface FlowSolverOptions {
   inletIntensity?: number
 }
 
+/**
+ * One of the threads that solve a flow together (`flow-team.ts`): each makes the same solver over the
+ * same `shared` arrays and calls `step` at the same time, working on its own slab of the cells. Only
+ * the first reads anything back (`field`, `diagnostics`, `settled`).
+ */
+export interface FlowTeam {
+  id: number
+  count: number
+  /** Comes back once every thread is here; throws when one does not. */
+  barrier(): void
+  /** An array every thread sees as one, asked for in the same order by each. */
+  shared(length: number): Float64Array
+}
+/**
+ * The parts a team's cells are cut into: each preconditions and sums on its own, so that the answer
+ * is the same with any number of threads up to this many.
+ */
+export const FLOW_BLOCKS = 4
+
 export const FLOW_MAX_CELLS = 120_000
 export { ASSUMED_SERVER_W }
 /** Fans a setup may hold: as many as are drawn, in any home. */
@@ -88,6 +142,14 @@ const RHO_CP = AIR.rho * AIR.cp
 const M3S_PER_CFM = 0.00047194745
 const MAX_JET_MS = 25
 const WINDOW_S = 4
+/** A flow that keeps swaying is judged by its averages over blocks of the air's time, each at least this long, s, and this share of all the time run. */
+const BLOCK_S = 60
+const BLOCK_SHARE = 0.25
+/** How many blocks in a row must agree: their mean temperature within this, °C, and their mean speed within this share of it or this, m/s. */
+const BLOCKS = 3
+const STEADY_C = 0.15
+const STEADY_SPEED_SHARE = 0.05
+const STEADY_SPEED_MS = 0.01
 const W_PER_BTUH = 0.29307107
 /** A unit's coil does not blow colder or hotter than this, however much is asked of it, C (assumed). */
 const COIL_MIN_C = 8
@@ -171,6 +233,12 @@ function gridOf(setup: FlowSetup): { nx: number; ny: number; nz: number; originM
   const nz = Math.max(1, Math.round(setup.heightMm / h))
   // The grid is centred over the room, so that a room that mirrors itself is cut into cells that do.
   return { nx, ny, nz, originMm: { x: (x0 + x1 - nx * h) / 2, y: (y0 + y1 - ny * h) / 2, z: 0 } }
+}
+
+/** The cells of the grid a setup is solved on, the solid ones included. */
+export function flowGridCells(setup: FlowSetup): number {
+  const { nx, ny, nz } = gridOf(setup)
+  return nx * ny * nz
 }
 
 /** Every reason the setup cannot be run, none when it can. */
@@ -416,7 +484,9 @@ interface Face {
 }
 
 /** Throws when the setup is refused (`validateFlowSetup`) or an opening finds no place in the room. */
-export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = {}): FlowSolver {
+export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = {}, team?: FlowTeam): FlowSolver {
+  const barrier = team && team.count > 1 ? () => team.barrier() : () => {}
+  const shared = team ? (length: number) => team.shared(length) : (length: number) => new Float64Array(length)
   const errors = validateFlowSetup(setup)
   if (errors.length) throw new Error(`Airflow setup refused: ${errors.join('; ')}`)
   const { nx, ny, nz, originMm } = gridOf(setup)
@@ -628,7 +698,7 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
     active.push(Int32Array.from(list))
   }
 
-  const vel = [new Float64Array(N), new Float64Array(N), new Float64Array(N)]
+  const vel = [shared(N), shared(N), shared(N)]
   const taken = new Set<string>()
   const left: string[] = []
   const added: FlowOpening[] = []
@@ -810,6 +880,49 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
 
   fastest = Math.max(fastest, Math.abs(options.movingCeilingMs ?? 0))
 
+  // ---- threads: the cells are cut into blocks, and each thread takes some (all of them when alone)
+
+  const blockCount = team ? FLOW_BLOCKS : 1
+  /** The first index of each block, and one past the last. */
+  const bounds = Array.from({ length: blockCount + 1 }, (_, b) => (b === 0 ? 0 : b === blockCount ? N : cells[Math.floor((cells.length * b) / blockCount)]))
+  const threadId = team?.id ?? 0
+  const threads = team?.count ?? 1
+  /** The blocks this thread takes, and the indexes they cover. */
+  const myBlocks = Array.from({ length: blockCount }, (_, b) => b).filter((b) => Math.floor((b * threads) / blockCount) === threadId)
+  const lo = myBlocks.length ? bounds[myBlocks[0]] : 0
+  const hi = myBlocks.length ? bounds[myBlocks[myBlocks.length - 1] + 1] : 0
+  const isMine = (i: number) => i >= lo && i < hi
+  const leads = threadId === 0
+  const blockCells = myBlocks.map((b) => cells.filter((c) => c >= bounds[b] && c < bounds[b + 1]))
+  const mine = cells.filter(isMine)
+  const myActive = active.map((a) => a.filter(isMine))
+  /** Where the blocks' sums meet, twice over: one is read while the next is written. */
+  const roomFor = Math.max(1, zones, setup.rooms?.length ?? 0)
+  const meet = [shared(blockCount * roomFor), shared(blockCount * roomFor)]
+  let turn = 0
+  /** `of` each block, put together in the blocks' order: the same however many threads there are. */
+  const gather = (of: (cells: Int32Array) => number, most = false) => {
+    const at = meet[(turn ^= 1)]
+    for (let n = 0; n < myBlocks.length; n++) at[myBlocks[n]] = of(blockCells[n])
+    barrier()
+    let all = at[0]
+    for (let b = 1; b < blockCount; b++) all = most ? Math.max(all, at[b]) : all + at[b]
+    return all
+  }
+  /** The same for one sum per zone, `add` putting a block's cells into them. */
+  const gatherZones = (add: (into: Float64Array, cells: Int32Array) => void) => {
+    const at = meet[(turn ^= 1)]
+    for (let n = 0; n < myBlocks.length; n++) {
+      const into = at.subarray(myBlocks[n] * zones, (myBlocks[n] + 1) * zones)
+      into.fill(0)
+      add(into, blockCells[n])
+    }
+    barrier()
+    const all = at.slice(0, zones)
+    for (let b = 1; b < blockCount; b++) for (let zone = 0; zone < zones; zone++) all[zone] += at[b * zones + zone]
+    return all
+  }
+
   // ---- ghost values: what a face inside a solid holds, so that interpolation sees the wall
 
   const slip = options.wallSlip ?? 0.5
@@ -848,9 +961,14 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
     }
     return { to: Int32Array.from(to), from: Int32Array.from(from), mul: Float64Array.from(mul), add: Float64Array.from(add) }
   })
+  /** The ghosts this thread sets: all the parts of one are together, so none is split. */
+  const myGhosts = ghosts.map(({ to, from, mul, add }) => {
+    const kept = Array.from(to.keys()).filter((i) => isMine(to[i]))
+    return { to: Int32Array.from(kept, (i) => to[i]), from: Int32Array.from(kept, (i) => from[i]), mul: Float64Array.from(kept, (i) => mul[i]), add: Float64Array.from(kept, (i) => add[i]) }
+  })
   const setGhosts = () => {
     for (let a = 0; a < 3; a++) {
-      const { to, from, mul, add } = ghosts[a]
+      const { to, from, mul, add } = myGhosts[a]
       const v = vel[a]
       for (let i = 0; i < to.length; i++) v[to[i]] = 0
       for (let i = 0; i < to.length; i++) v[to[i]] += mul[i] * v[from[i]] + add[i]
@@ -970,87 +1088,108 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
 
   const diag = new Float64Array(N)
   for (const c of cells) for (const s of stride) diag[c] += fluid[c - s] + fluid[c + s]
+  // Modified incomplete Cholesky, each block for itself: nothing is taken from beyond its ends.
   const precon = new Float64Array(N)
-  for (const c of cells) {
-    let e = diag[c]
-    for (let d = 0; d < 3; d++) {
-      const m = c - stride[d]
-      if (!fluid[m]) continue
-      let others = 0
-      for (let o = 0; o < 3; o++) if (o !== d) others += fluid[m + stride[o]]
-      e -= precon[m] * precon[m] * (1 + 0.97 * others)
+  for (let block = 0; block < myBlocks.length; block++) {
+    const from = bounds[myBlocks[block]]
+    const to = bounds[myBlocks[block] + 1]
+    for (const c of blockCells[block]) {
+      let e = diag[c]
+      for (let d = 0; d < 3; d++) {
+        const m = c - stride[d]
+        if (!fluid[m] || m < from) continue
+        let others = 0
+        for (let o = 0; o < 3; o++) if (o !== d && m + stride[o] < to) others += fluid[m + stride[o]]
+        e -= precon[m] * precon[m] * (1 + 0.97 * others)
+      }
+      if (e < 0.25 * diag[c]) e = diag[c]
+      precon[c] = e > 0 ? 1 / Math.sqrt(e) : 0
     }
-    if (e < 0.25 * diag[c]) e = diag[c]
-    precon[c] = e > 0 ? 1 / Math.sqrt(e) : 0
   }
-  const pressure = new Float64Array(N)
+  const pressure = shared(N)
   const r = new Float64Array(N)
   const z = new Float64Array(N)
   const q = new Float64Array(N)
-  const s = new Float64Array(N)
+  const s = shared(N)
   const [sx, sy, sz] = stride
   // Every vector of the solve is zero outside the fluid, so solid neighbours add nothing.
   const applyA = (from: Float64Array, to: Float64Array) => {
-    for (const c of cells) to[c] = diag[c] * from[c] - (from[c - sx] + from[c + sx] + from[c - sy] + from[c + sy] + from[c - sz] + from[c + sz])
+    for (const c of mine) to[c] = diag[c] * from[c] - (from[c - sx] + from[c + sx] + from[c - sy] + from[c + sy] + from[c - sz] + from[c + sz])
   }
   const precondition = () => {
-    for (let n = 0; n < cells.length; n++) {
-      const c = cells[n]
-      q[c] = (r[c] + precon[c - sx] * q[c - sx] + precon[c - sy] * q[c - sy] + precon[c - sz] * q[c - sz]) * precon[c]
-    }
-    for (let n = cells.length - 1; n >= 0; n--) {
-      const c = cells[n]
-      z[c] = (q[c] + precon[c] * (z[c + sx] + z[c + sy] + z[c + sz])) * precon[c]
+    for (let block = 0; block < myBlocks.length; block++) {
+      const list = blockCells[block]
+      const from = bounds[myBlocks[block]]
+      const to = bounds[myBlocks[block] + 1]
+      for (let n = 0; n < list.length; n++) {
+        const c = list[n]
+        q[c] = (r[c] + (c - sx >= from ? precon[c - sx] * q[c - sx] : 0) + (c - sy >= from ? precon[c - sy] * q[c - sy] : 0) + (c - sz >= from ? precon[c - sz] * q[c - sz] : 0)) * precon[c]
+      }
+      for (let n = list.length - 1; n >= 0; n--) {
+        const c = list[n]
+        z[c] = (q[c] + precon[c] * ((c + sx < to ? z[c + sx] : 0) + (c + sy < to ? z[c + sy] : 0) + (c + sz < to ? z[c + sz] : 0))) * precon[c]
+      }
     }
   }
-  const dot = (a: Float64Array, b: Float64Array) => {
-    let sum = 0
-    for (const c of cells) sum += a[c] * b[c]
-    return sum
-  }
+  const dot = (a: Float64Array, b: Float64Array) =>
+    gather((list) => {
+      let sum = 0
+      for (const c of list) sum += a[c] * b[c]
+      return sum
+    })
   const divergence = (c: number) => (vel[0][c + sx] - vel[0][c] + vel[1][c + sy] - vel[1][c] + vel[2][c + sz] - vel[2][c]) / h
   let pressureIterations = 0
   let pressureDt = 0
   const project = (speedScale: number, dt: number) => {
     // Solved for p' = p*dt/(rho*h), so that a face changes by the difference of p' across it. The
     // last step's answer is the first guess, for the step taken now.
-    if (pressureDt > 0 && dt !== pressureDt) for (const c of cells) pressure[c] *= dt / pressureDt
+    if (pressureDt > 0 && dt !== pressureDt) for (const c of mine) pressure[c] *= dt / pressureDt
     pressureDt = dt
+    barrier()
     applyA(pressure, q)
-    let largest = 0
-    for (const c of cells) {
-      r[c] = -divergence(c) * h - q[c]
-      largest = Math.max(largest, Math.abs(r[c]))
-    }
+    let largest = gather((list) => {
+      let most = 0
+      for (const c of list) {
+        r[c] = -divergence(c) * h - q[c]
+        most = Math.max(most, Math.abs(r[c]))
+      }
+      return most
+    }, true)
     const tolerance = Math.max(1e-9, 1e-4 * Math.max(0.05, speedScale))
     pressureIterations = 0
     if (largest > tolerance) {
       precondition()
-      for (const c of cells) s[c] = z[c]
+      for (const c of mine) s[c] = z[c]
+      barrier()
       let rz = dot(z, r)
       while (pressureIterations < 500) {
         pressureIterations++
         applyA(s, z)
         const alpha = rz / (dot(z, s) || 1)
-        largest = 0
-        for (const c of cells) {
-          pressure[c] += alpha * s[c]
-          r[c] -= alpha * z[c]
-          largest = Math.max(largest, Math.abs(r[c]))
-        }
+        largest = gather((list) => {
+          let most = 0
+          for (const c of list) {
+            pressure[c] += alpha * s[c]
+            r[c] -= alpha * z[c]
+            most = Math.max(most, Math.abs(r[c]))
+          }
+          return most
+        }, true)
         if (largest <= tolerance) break
         precondition()
         const next = dot(z, r)
         const beta = next / (rz || 1)
-        for (const c of cells) s[c] = z[c] + beta * s[c]
+        for (const c of mine) s[c] = z[c] + beta * s[c]
+        barrier()
         rz = next
       }
     }
     for (let a = 0; a < 3; a++) {
       const v = vel[a]
       const d = stride[a]
-      for (const f of active[a]) v[f] -= pressure[f] - pressure[f - d]
+      for (const f of myActive[a]) v[f] -= pressure[f] - pressure[f - d]
     }
+    barrier()
   }
 
   // ---- momentum: carried and diffused as fluxes between the control volumes round the faces (van Leer)
@@ -1065,7 +1204,7 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
       const beyond: number[] = []
       for (let l = 0; l + d < N; l++) {
         const rr = l + d
-        if (type[a][l] !== 1 && type[a][rr] !== 1) continue
+        if ((type[a][l] !== 1 && type[a][rr] !== 1) || (!isMine(l) && !isMine(rr))) continue
         at.push(l)
         // With nothing two volumes upwind, the face takes the upwind value (first order).
         behind.push(l - d >= 0 && type[a][l - d] ? l - d : l)
@@ -1074,22 +1213,26 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
       return { at: Int32Array.from(at), behind: Int32Array.from(behind), beyond: Int32Array.from(beyond) }
     }),
   )
-  const frozen = [new Float64Array(N), new Float64Array(N), new Float64Array(N)]
+  const frozen = [shared(N), shared(N), shared(N)]
   const gain = new Float64Array(N)
   /** The viscosity of each control volume. */
-  const around = new Float64Array(N)
+  const around = shared(N)
   const carry = (dt: number, substeps: number) => {
     const part = dt / substeps
-    for (let a = 0; a < 3; a++) frozen[a].set(vel[a])
+    for (let a = 0; a < 3; a++) frozen[a].set(vel[a].subarray(lo, hi), lo)
+    barrier()
     // What moves the air is the flow (`frozen`); what a supply's air brings with it is its own speed.
-    for (const { a, f, carries } of blown) vel[a][f] = carries
+    if (leads) for (const { a, f, carries } of blown) vel[a][f] = carries
+    barrier()
     for (let step = 0; step < substeps; step++) {
       setGhosts()
+      barrier()
       for (let a = 0; a < 3; a++) {
         const u = vel[a]
         const d = stride[a]
-        for (const f of active[a]) around[f] = (nu[f] + nu[f - d]) / 2
-        gain.fill(0)
+        for (const f of myActive[a]) around[f] = (nu[f] + nu[f - d]) / 2
+        gain.fill(0, lo, hi)
+        barrier()
         for (let b = 0; b < 3; b++) {
           const { at, behind, beyond } = links[a][b]
           const to = stride[b]
@@ -1119,40 +1262,44 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
             const carried = back * jump > 0 ? from + ((back * jump) / (back + jump)) * (1 - (Math.abs(through) * part) / h) : from
             const k = kind[l] === 1 ? (kind[rr] === 1 ? 0.5 * (around[l] + around[rr]) : around[l]) : around[rr]
             const flux = (through * carried - (k * (high - low)) / h) / h
-            gain[l] -= flux
-            gain[rr] += flux
+            if (l >= lo && l < hi) gain[l] -= flux
+            if (rr >= lo && rr < hi) gain[rr] += flux
           }
         }
-        for (const side of thin[a]) gain[side.from] += (around[side.from] * (side.mul * u[side.from] + side.add - u[side.ghost])) / (h * h)
+        for (const side of thin[a]) if (isMine(side.from)) gain[side.from] += (around[side.from] * (side.mul * u[side.from] + side.add - u[side.ghost])) / (h * h)
         // Only the air from the opening comes in at the opening's speed: the little more that crosses
         // the first volume's face has been drawn in from beside it, and no momentum is conducted
         // from the opening. So each supply gives exactly its flow times its speed.
         for (const inlet of blown) {
           if (inlet.a !== a) continue
           const first = inlet.f + inlet.s * d
-          if (type[a][first] !== 1) continue
+          if (type[a][first] !== 1 || !isMine(first)) continue
           const crossing = 0.5 * (frozen[a][inlet.f] + frozen[a][first])
           if (crossing * inlet.s <= 0) continue
           const short = u[first] - inlet.carries
           gain[first] += (inlet.s * (crossing - inlet.through) * short) / h + (around[first] * short) / (h * h)
         }
         // The components are independent: each reads its own values and the frozen ones.
-        for (const f of active[a]) u[f] += part * gain[f]
+        // Once every thread has read them.
+        barrier()
+        for (const f of myActive[a]) u[f] += part * gain[f]
       }
+      barrier()
     }
-    for (const { a, f, through } of blown) vel[a][f] = through
+    if (leads) for (const { a, f, through } of blown) vel[a][f] = through
+    barrier()
   }
 
   // ---- temperature, turbulence
 
-  const T = new Float64Array(N).fill(setup.initialTemperatureC)
+  const T = shared(N).fill(setup.initialTemperatureC)
   const change = new Float64Array(N)
   /** Kinematic viscosity, the air's own and the eddies', m2/s. */
-  const nu = new Float64Array(N)
+  const nu = shared(N)
   const turbulent = options.viscosityM2s === undefined
   /** Turbulent kinetic energy (m2/s2) and its dissipation (m2/s3). */
-  const tke = new Float64Array(N).fill(1e-4)
-  const eps = new Float64Array(N).fill(1e-5)
+  const tke = shared(N).fill(1e-4)
+  const eps = shared(N).fill(1e-5)
   const tkeChange = new Float64Array(N)
   const epsChange = new Float64Array(N)
   nu.fill(0)
@@ -1258,18 +1405,24 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
   })
 
   /** Heat the surfaces give each zone's air, W. */
-  const fromSurfaces = () => {
+  const fromSurfaces = () => asWatts(perZone(addSurfaces))
+  const addSurfaces = (sum: Float64Array, list: Int32Array) => {
+    for (const c of list) sum[zoneOf[c]] += exchange[c] * (beyond[c] - T[c])
+  }
+  const asWatts = (sum: Float64Array) => sum.map((v) => v * RHO_CP * h * h * h)
+  /** One thread's own sum over every cell, for what is asked between steps. */
+  const perZone = (add: (into: Float64Array, cells: Int32Array) => void) => {
     const sum = new Float64Array(zones)
-    for (const c of cells) sum[zoneOf[c]] += exchange[c] * (beyond[c] - T[c])
-    return sum.map((v) => v * RHO_CP * h * h * h)
+    add(sum, cells)
+    return sum
   }
 
   /** Heat that leaking air gives each zone, W. */
-  const fromLeak = () => {
-    const sum = new Float64Array(zones)
-    if (leakRate) for (const c of cells) sum[zoneOf[c]] += leakC - T[c]
-    return sum.map((v) => v * leakRate * RHO_CP * h * h * h)
+  const fromLeak = () => asLeakWatts(perZone(addLeak))
+  const addLeak = (sum: Float64Array, list: Int32Array) => {
+    if (leakRate) for (const c of list) sum[zoneOf[c]] += leakC - T[c]
   }
+  const asLeakWatts = (sum: Float64Array) => sum.map((v) => v * leakRate * RHO_CP * h * h * h)
 
   // ---- what a unit blows: what it draws in, warmed or cooled by its sensible output
 
@@ -1305,7 +1458,7 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
   const turnover = (pr: number) => {
     let most = 0
     const spreading = 1 / (2 * pr * h * h)
-    for (const c of cells) {
+    for (const c of mine) {
       const own = nu[c]
       // A solid has no viscosity: the cell's own stands for it.
       const spread = 6 * own + (nu[c - sx] || own) + (nu[c + sx] || own) + (nu[c - sy] || own) + (nu[c + sy] || own) + (nu[c - sz] || own) + (nu[c + sz] || own)
@@ -1313,7 +1466,7 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
       const rate = out / h + spread * spreading
       if (rate > most) most = rate
     }
-    return most
+    return gather(() => most, true)
   }
   /** Substeps so that no cell gives away more than all of itself in one. */
   const substeps = (dt: number, rate: number) => Math.max(1, Math.ceil(rate * dt - 1e-9))
@@ -1328,6 +1481,7 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
       const d = stride[a]
       const v = vel[a]
       for (const f of active[a]) {
+        if (!isMine(f) && !isMine(f - d)) continue
         const speed = v[f]
         const up = speed > 0 ? f - d : f
         const far = speed > 0 ? up - d : up + d
@@ -1343,7 +1497,8 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
       }
     }
     // Carried as differences from the space's mean, so that what is left of the divergence makes no heat.
-    for (const c of cells) T[c] -= reference[zoneOf[c]]
+    for (const c of mine) T[c] -= reference[zoneOf[c]]
+    barrier()
     const { face, low, up, down, far, speed, spread } = flow
     /** What a face carries of one quantity; van Leer, none of the correction at an extremum. */
     const limited = (from: number, to: number, behind: number, keep: number) => {
@@ -1352,10 +1507,10 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
       return before * jump > 0 ? from + ((before * jump) / (before + jump)) * keep : from
     }
     for (let step = 0; step < steps; step++) {
-      change.fill(0)
+      change.fill(0, lo, hi)
       if (turbulent) {
-        tkeChange.fill(0)
-        epsChange.fill(0)
+        tkeChange.fill(0, lo, hi)
+        epsChange.fill(0, lo, hi)
       }
       // One pass over the faces for all that the air carries.
       for (let i = 0; i < n; i++) {
@@ -1368,21 +1523,24 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
         const keep = 1 - (Math.abs(u) * part) / h
         const spreads = spread[i]
         const heatFlux = (u * limited(T[a], T[b], T[c], keep) - (spreads / prandtl) * (T[f] - T[l])) / h
-        change[f] += heatFlux
-        change[l] -= heatFlux
+        const ownF = f >= lo && f < hi
+        const ownL = l >= lo && l < hi
+        if (ownF) change[f] += heatFlux
+        if (ownL) change[l] -= heatFlux
         if (!turbulent) continue
         const tkeFlux = (u * limited(tke[a], tke[b], tke[c], keep) - spreads * (tke[f] - tke[l])) / h
-        tkeChange[f] += tkeFlux
-        tkeChange[l] -= tkeFlux
+        if (ownF) tkeChange[f] += tkeFlux
+        if (ownL) tkeChange[l] -= tkeFlux
         const epsFlux = (u * limited(eps[a], eps[b], eps[c], keep) - (spreads / KE.sigmaE) * (eps[f] - eps[l])) / h
-        epsChange[f] += epsFlux
-        epsChange[l] -= epsFlux
+        if (ownF) epsChange[f] += epsFlux
+        if (ownL) epsChange[l] -= epsFlux
       }
       openings.forEach(({ o, faces }, index) => {
         const supply = o.kind === 'supply'
         for (const one of faces) {
           const into = (one.s * vel[one.a][one.f]) / h
           const c = one.cell
+          if (!isMine(c)) continue
           change[c] += into * (supply ? supplyC[index] - reference[zoneOf[c]] : T[c])
           if (!turbulent) continue
           tkeChange[c] += into * (supply ? inflow[index].k : tke[c])
@@ -1390,31 +1548,36 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
         }
       })
       // Half a cell from the wall to the middle of the air.
-      for (const [c, wall] of held) change[c] += (2 * nu[c] * (wall - reference[zoneOf[c]] - T[c])) / (prandtl * h * h)
-      for (const c of cells) T[c] += part * (change[c] + source[c] + exchange[c] * (beyond[c] - reference[zoneOf[c]] - T[c]) + leakRate * (leakC - reference[zoneOf[c]] - T[c]))
+      for (const [c, wall] of held) if (isMine(c)) change[c] += (2 * nu[c] * (wall - reference[zoneOf[c]] - T[c])) / (prandtl * h * h)
+      // Not before every thread has read the temperature, k and epsilon as they were.
+      barrier()
+      for (const c of mine) T[c] += part * (change[c] + source[c] + exchange[c] * (beyond[c] - reference[zoneOf[c]] - T[c]) + leakRate * (leakC - reference[zoneOf[c]] - T[c]))
       if (turbulent)
-        for (const c of cells) {
+        for (const c of mine) {
           tke[c] = Math.max(1e-8, tke[c] + part * tkeChange[c])
           eps[c] = Math.max(1e-10, eps[c] + part * epsChange[c])
         }
+      barrier()
     }
-    for (const c of cells) T[c] = Math.min(150, Math.max(-50, T[c] + reference[zoneOf[c]]))
+    for (const c of mine) T[c] = Math.min(150, Math.max(-50, T[c] + reference[zoneOf[c]]))
+    barrier()
   }
 
   // ---- k-epsilon: what the flow and buoyancy make of the eddies over a step, and the viscosity they give
 
   /** The velocity at the cells' middles, for the strain. */
-  const middle = [new Float64Array(N), new Float64Array(N), new Float64Array(N)]
+  const middle = [shared(N), shared(N), shared(N)]
   const [mu, mv, mw] = middle
   const turbulence = (dt: number) => {
     for (let a = 0; a < 3; a++) {
       const v = vel[a]
       const d = stride[a]
-      for (const c of cells) middle[a][c] = (v[c] + v[c + d]) / 2
+      for (const c of mine) middle[a][c] = (v[c] + v[c + d]) / 2
     }
+    barrier()
     /** The difference over two cells along `d`; a solid neighbour holds half the cell's own value, as the walls' slip does. */
     const across = (m: Float64Array, c: number, d: number) => ((fluid[c + d] ? m[c + d] : m[c] / 2) - (fluid[c - d] ? m[c - d] : m[c] / 2)) / (2 * h)
-    for (const c of cells) {
+    for (const c of mine) {
       const xx = (vel[0][c + sx] - vel[0][c]) / h
       const yy = (vel[1][c + sy] - vel[1][c]) / h
       const zz = (vel[2][c + sz] - vel[2][c]) / h
@@ -1436,17 +1599,18 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
       // Kept in `change` until every cell is done, for the viscosity below.
       change[c] = strain
     }
-    for (const c of atWall) eps[c] = Math.max(1e-10, (KE.cmu ** 0.75 * tke[c] ** 1.5) / ((KE.kappa * h) / 2))
+    for (const c of atWall) if (isMine(c)) eps[c] = Math.max(1e-10, (KE.cmu ** 0.75 * tke[c] ** 1.5) / ((KE.kappa * h) / 2))
     for (const { c, k, e } of stirred)
-      if (tke[c] < k) {
+      if (isMine(c) && tke[c] < k) {
         tke[c] = k
         eps[c] = Math.max(eps[c], e)
       }
-    for (const c of cells) {
+    for (const c of mine) {
       // Menter's bound: the shear stress is no more than a1 k, which keeps a jet from spreading too fast.
       const bound = (KE.a1 * tke[c]) / Math.max(1e-9, Math.sqrt(change[c]))
       nu[c] = AIR.nu + Math.min(1, bound, (KE.cmu * tke[c] * tke[c]) / eps[c])
     }
+    barrier()
   }
 
   /** Heat carried out of each zone by its returns less what its supplies bring, W. */
@@ -1471,12 +1635,32 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
   let changed = 1
   let settled = false
   let maxSpeed = 0
-  const sum = [new Float64Array(N), new Float64Array(N), new Float64Array(N), new Float64Array(N)]
+  const sum = [shared(N), shared(N), shared(N), shared(N)]
   const last = [new Float64Array(N), new Float64Array(N), new Float64Array(N), new Float64Array(N)]
   let windowTime = 0
   let windows = 0
+  // ---- what a swaying flow is judged by: each room's means, window after window
+
+  /** The room of a storey each cell of air is in (-1 in a doorway); else the space of air it is in. */
+  const roomOf = new Int16Array(N)
+  if (home) for (const c of cells) roomOf[c] = setup.rooms!.findIndex((r) => pointInPolygon(middleOf(c), r.outline) && !r.holes.some((hole) => pointInPolygon(middleOf(c), hole)))
+  else for (const c of cells) roomOf[c] = zoneOf[c]
+  const roomCount = home ? setup.rooms!.length : zones
+  const roomCells = new Float64Array(roomCount)
+  for (const c of cells) if (roomOf[c] >= 0) roomCells[roomOf[c]]++
+  /** Speed of each room (a block at a time), and how far each zone is off its balance, summed over the window. */
+  const speedSum = shared(blockCount * roomCount)
+  const offSum = new Float64Array(zones)
+  const history: FlowWindowMeans[] = []
 
   const closeWindow = (imbalanceK: number, warming: boolean) => {
+    const temperatureC = new Float64Array(roomCount)
+    for (const c of cells) if (roomOf[c] >= 0) temperatureC[roomOf[c]] += sum[3][c] / windowTime / roomCells[roomOf[c]]
+    const speeds = speedSum.slice(0, roomCount)
+    for (let b = 1; b < blockCount; b++) for (let room = 0; room < roomCount; room++) speeds[room] += speedSum[b * roomCount + room]
+    history.push({ endS: time, durationS: windowTime, temperatureC, speedMs: speeds.map((v, room) => v / (roomCells[room] || 1) / windowTime), offK: offSum.map((v) => v / windowTime) })
+    speedSum.fill(0)
+    offSum.fill(0)
     let dv = 0
     let vv = 0
     let dT = 0
@@ -1499,20 +1683,26 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
     windowTime = 0
     if (++windows < 2) return
     changed = Math.max(Math.sqrt(dv / Math.max(vv, 0.02 ** 2 * cells.length)), Math.sqrt(dT / cells.length) / 2)
-    settled = !warming && changed < 0.12 && time >= 30 && Math.abs(imbalanceK) < 0.25
+    // Still from window to window; or swaying for good, and steady on average.
+    settled = !warming && ((changed < 0.12 && time >= 30 && Math.abs(imbalanceK) < 0.25) || steadyOnAverage(history))
   }
 
   const step = (): FlowStep => {
     let speed = fastest
-    for (let a = 0; a < 3; a++) for (const f of active[a]) speed = Math.max(speed, Math.abs(vel[a][f]))
-    let lowest = Infinity
-    let highest = -Infinity
-    for (const c of cells) {
+    for (let a = 0; a < 3; a++) for (const f of myActive[a]) speed = Math.max(speed, Math.abs(vel[a][f]))
+    speed = gather(() => speed, true)
+    let low = Infinity
+    let high = -Infinity
+    for (const c of mine) {
       const t = T[c]
-      if (t < lowest) lowest = t
-      if (t > highest) highest = t
+      if (t < low) low = t
+      if (t > high) high = t
     }
-    const mean = zoneMeans(T)
+    const lowest = -gather(() => -low, true)
+    const highest = gather(() => high, true)
+    const mean = gatherZones((into, list) => {
+      for (const c of list) into[zoneOf[c]] += T[c]
+    }).map((v, zone) => v / zoneCells[zone])
     const buoyant = Math.sqrt(h / (AIR.g * AIR.beta * Math.max(1, highest - lowest)))
     // The air crosses at most one cell a step, so that pressure and buoyancy keep up with it.
     // And short enough that no cell is emptied, so that one pass of each usually does.
@@ -1520,17 +1710,18 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
     const dt = Math.min(0.3, h / Math.max(speed, 0.01), buoyant, 0.95 / rate)
 
     carry(dt, substeps(dt, rate))
-    for (const f of active[2]) vel[2][f] += dt * AIR.g * AIR.beta * ((T[f] + T[f - sz]) / 2 - mean[zoneOf[f]])
+    for (const f of myActive[2]) vel[2][f] += dt * AIR.g * AIR.beta * ((T[f] + T[f - sz]) / 2 - mean[zoneOf[f]])
     const pull = 1 - Math.exp(-dt / 0.2)
     // A ceiling fan leans its air towards its speed. A room fan's faces carry it, as a supply's do:
     // leaned, the pressure takes most of a narrow jet back, and a 5 m/s fan blows at under 2.
     for (let n = 0; n < fans.length; n++) {
       const by = running[n].style ? 1 : pull
-      for (const { a, f, target } of fans[n]) vel[a][f] += by * (target - vel[a][f])
+      for (const { a, f, target } of fans[n]) if (isMine(f)) vel[a][f] += by * (target - vel[a][f])
     }
-    for (let a = 0; a < 3; a++) for (const [f, along] of jet[a]) if (type[a][f] === 1) vel[a][f] = along
+    for (let a = 0; a < 3; a++) for (const [f, along] of jet[a]) if (type[a][f] === 1 && isMine(f)) vel[a][f] = along
     project(speed, dt)
     setGhosts()
+    barrier()
 
     transport(dt, mean)
     if (turbulent) turbulence(dt)
@@ -1541,9 +1732,9 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
     // the heat that does not yet balance.
     let imbalanceK = 0
     let warming = false
-    const surfaces = fromSurfaces()
+    const surfaces = asWatts(gatherZones(addSurfaces))
     const out = carried()
-    const leaks = fromLeak()
+    const leaks = asLeakWatts(gatherZones(addLeak))
     const shift = new Float64Array(zones)
     for (let zone = 0; zone < zones; zone++) {
       // What a change of level changes: the surfaces', and the heat of air blown at a set temperature.
@@ -1558,28 +1749,41 @@ export function createFlowSolver(setup: FlowSetup, options: FlowSolverOptions = 
         const off = (zoneHeatW[zone] + surfaces[zone] + leaks[zone] - out[zone]) / stiff
         shift[zone] = off * Math.min(0.5, dt / 8)
         imbalanceK = Math.max(imbalanceK, Math.abs(off))
+        offSum[zone] += off * dt
       } else if (zoneHeatW[zone] !== 0 || unit !== 0) warming = true
     }
-    for (const c of cells) {
+    // Not before every thread has read the temperature the balance is made of.
+    barrier()
+    for (const c of mine) {
       const zone = zoneOf[c]
       if (shift[zone]) T[c] = Math.min(warmest[zone], Math.max(coldest[zone], T[c] + shift[zone]))
     }
 
-    maxSpeed = 0
-    for (const c of cells) {
-      const u = (vel[0][c] + vel[0][c + sx]) / 2
-      const v = (vel[1][c] + vel[1][c + sy]) / 2
-      const w = (vel[2][c] + vel[2][c + sz]) / 2
-      // Not Math.hypot, which costs several times as much over every cell.
-      maxSpeed = Math.max(maxSpeed, u * u + v * v + w * w)
-      sum[0][c] += u * dt
-      sum[1][c] += v * dt
-      sum[2][c] += w * dt
-      sum[3][c] += T[c] * dt
+    let fastestSquared = 0
+    for (let block = 0; block < myBlocks.length; block++) {
+      const roomSpeed = speedSum.subarray(myBlocks[block] * roomCount, (myBlocks[block] + 1) * roomCount)
+      for (const c of blockCells[block]) {
+        const u = (vel[0][c] + vel[0][c + sx]) / 2
+        const v = (vel[1][c] + vel[1][c + sy]) / 2
+        const w = (vel[2][c] + vel[2][c + sz]) / 2
+        // Not Math.hypot, which costs several times as much over every cell.
+        const squared = u * u + v * v + w * w
+        fastestSquared = Math.max(fastestSquared, squared)
+        if (roomOf[c] >= 0) roomSpeed[roomOf[c]] += Math.sqrt(squared) * dt
+        sum[0][c] += u * dt
+        sum[1][c] += v * dt
+        sum[2][c] += w * dt
+        sum[3][c] += T[c] * dt
+      }
     }
-    maxSpeed = Math.sqrt(maxSpeed)
+    maxSpeed = Math.sqrt(gather(() => fastestSquared, true))
     windowTime += dt
-    if (windowTime >= WINDOW_S) closeWindow(imbalanceK, warming)
+    if (windowTime >= WINDOW_S) {
+      barrier()
+      if (leads) closeWindow(imbalanceK, warming)
+      else windowTime = 0
+      barrier()
+    }
     return { timeS: time, dtS: dt, maxSpeedMs: maxSpeed, change: changed, settled }
   }
 

@@ -2746,6 +2746,7 @@ export const ko: Record<string, string> = {
   'Starting the solver…': '솔버 시작 중…',
   'Press Run to see the air move.': '실행을 누르면 공기의 움직임이 보입니다.',
   'The setup was changed. Run again to see its effect.': '설정이 변경되었습니다. 다시 실행해 결과를 확인하세요.',
+  'Cores used: {n}': '사용 코어: {n}',
   'Settled after {s} s of air.': '{s}초 후 안정되었습니다.',
   'Stopped at {s} s of air, before it settled.': '안정되기 전 {s}초에서 중지되었습니다.',
   'OpenFOAM': 'OpenFOAM',

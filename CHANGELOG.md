@@ -4,9 +4,13 @@ What changed in each version of HomeOS Planner (and, before 3.0.0, of OpenCalque
 a version becomes the description of its release on GitHub. Newest first; one `## version — date`
 heading per version, then `### New`, `### Improved` or `### Fixed` with one line per change.
 
-## Unreleased
+## 3.2.2 — 2026-12-30
+
+### Improved
+- The flow simulation now solves on up to four processor cores, up to about two to three times as fast on large rooms and whole houses, and says how many it uses. Small rooms, computers with few cores and browsers that do not allow it solve on one as before.
 
 ### Fixed
+- The flow simulation can now finish in rooms where a jet of air keeps swaying: it counts as settled once the average temperatures and air speeds stop drifting, instead of running to its time limit.
 - Security: a made-up drawing, added extension or EnergyPlus results file with very long text can no longer freeze the app.
 
 ## 3.2.1 — 2026-12-29

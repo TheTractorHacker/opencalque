@@ -29,5 +29,5 @@ export interface FlowLayer {
 export type FlowWorkerRequest = { type: 'start'; setup: FlowSetup; quality: FlowViewOptions['quality']; longestS?: number } | { type: 'pause' } | { type: 'resume' }
 
 export type FlowWorkerReply =
-  | { type: 'field'; field: FlowField; maxSpeedMs: number; change: number; settled: boolean; done: boolean; assumptions: string[]; diagnostics: FlowDiagnostics; added: FlowOpening[] }
+  | { type: 'field'; field: FlowField; maxSpeedMs: number; change: number; settled: boolean; done: boolean; assumptions: string[]; diagnostics: FlowDiagnostics; added: FlowOpening[]; cores: number }
   | { type: 'error'; message: string }

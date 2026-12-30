@@ -23,6 +23,8 @@ export interface FlowResult {
   diagnostics: FlowDiagnostics | null
   assumptions: string[]
   settled: boolean
+  /** Processor cores it is solved on. */
+  cores: number
   choice: Choice
   /** The instant of history it stands for, UTC ms. */
   at?: number

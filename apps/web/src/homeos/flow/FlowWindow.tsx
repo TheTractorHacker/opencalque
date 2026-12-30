@@ -200,7 +200,7 @@ export default function FlowWindow() {
       made.onmessage = ({ data }: MessageEvent<FlowWorkerReply>) => {
         if (worker.current !== made) return
         if (data.type === 'error') return failed(data.message)
-        last = { signature, setup: withAdded(solved, data.added), devices: model.devices, field: data.field, diagnostics: data.diagnostics, assumptions: data.assumptions, settled: data.settled, choice, watts: power.watts, unknownDraw: power.unknown.length, ...(moment.at !== undefined ? { at: moment.at } : {}) }
+        last = { signature, setup: withAdded(solved, data.added), devices: model.devices, field: data.field, diagnostics: data.diagnostics, assumptions: data.assumptions, settled: data.settled, cores: data.cores, choice, watts: power.watts, unknownDraw: power.unknown.length, ...(moment.at !== undefined ? { at: moment.at } : {}) }
         each(last)
         if (data.done) {
           made.terminate()
@@ -401,6 +401,7 @@ export default function FlowWindow() {
               <span className="flow-status" role="status">
                 {status}
               </span>
+              {!openFoam && result && <span className="flow-cores">{t('Cores used: {n}', { n: result.cores })}</span>}
               <span className="flow-space" />
               {!openFoam && !frames.length && (
                 <>

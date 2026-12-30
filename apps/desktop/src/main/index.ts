@@ -23,6 +23,10 @@ const inBackground = process.env.OPENCALQUE_BACKGROUND === '1'
 // A laptop with two graphics processors runs the app on the faster one: the 3D and the airflow's
 // particles are drawn and moved there. One with a single processor is as before.
 app.commandLine.appendSwitch('force_high_performance_gpu')
+// The flow simulation shares memory between threads to solve on several cores. A page loaded from
+// disk cannot be cross-origin isolated, and another origin would lose what is stored in this one,
+// so shared memory is switched on instead: the window loads nothing but the app's own files.
+app.commandLine.appendSwitch('enable-features', 'SharedArrayBuffer')
 if (inBackground) app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 // A test of closing with unsaved changes, in the background too: asked in the page only, never in a dialog of the system's.
 const askOnClose = !inBackground || process.env.OPENCALQUE_ASK_ON_CLOSE === '1'

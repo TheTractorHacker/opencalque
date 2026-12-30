@@ -110,6 +110,46 @@ test('a room is set up from the drawing, run, and watched', async ({ page }) => 
   await expect(flow(page).getByRole('combobox', { name: 'Colour by' })).toContainText('Temperature')
 })
 
+test('the flow is solved on several cores where there are some, and a stop ends every worker', async ({ page, browser }) => {
+  test.setTimeout(120_000)
+  await startWith(page)
+  await openEditor(page)
+  await choose(page, () => page.keyboard.press('Control+o'), 'studio.opencalque', plan())
+  await expect(objectRows(page).first()).toBeVisible()
+  // The server's headers let the page share memory between threads.
+  expect(await page.evaluate(() => crossOriginIsolated)).toBe(true)
+  // Two cores less than the computer has, at most four, never three (`flowThreads`).
+  const free = await page.evaluate(() => Math.min(4, Math.max(1, navigator.hardwareConcurrency - 2)))
+  const cores = free === 3 ? 2 : free
+  // Every worker the browser runs, the workers of workers included, which `page.workers()` does not list.
+  const cdp = await browser.newBrowserCDPSession()
+  const workers = async () => (await cdp.send('Target.getTargets', { filter: [{}] })).targetInfos.filter((t) => t.type === 'worker').length
+  await openFlow(page)
+  const before = await workers()
+
+  await flow(page).getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(flow(page).locator('.flow-cores')).toHaveText(`Cores used: ${cores}`, { timeout: 30_000 })
+  const seconds = async () => Number((await flow(page).locator('.flow-status').textContent())?.match(/(\d+) s of air/)?.[1] ?? 0)
+  await expect.poll(seconds, { timeout: 60_000 }).toBeGreaterThan(5)
+  expect((await workers()) - before).toBe(cores)
+  // Paused, nothing runs on; resumed, it goes on with the same threads.
+  await flow(page).getByRole('button', { name: 'Pause solving' }).click()
+  await page.waitForTimeout(500)
+  const paused = await seconds()
+  await page.waitForTimeout(1000)
+  expect(await seconds()).toBe(paused)
+  await flow(page).getByRole('button', { name: 'Resume', exact: true }).click()
+  await expect.poll(seconds, { timeout: 30_000 }).toBeGreaterThan(paused)
+  await expect(flow(page).locator('.flow-cores')).toHaveText(`Cores used: ${cores}`)
+  await flow(page).getByRole('button', { name: 'Stop', exact: true }).click()
+  await expect.poll(async () => (await workers()) - before).toBe(0)
+  // And with the window closed on a run.
+  await flow(page).getByRole('button', { name: 'Run', exact: true }).click()
+  await expect.poll(async () => (await workers()) - before).toBe(cores)
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await workers()) - before).toBe(0)
+})
+
 test('a whole house is chosen, and its doors opened', async ({ page }) => {
   test.setTimeout(120_000)
   const d = building()

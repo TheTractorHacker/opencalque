@@ -20,5 +20,7 @@ test('the web app opens again with no network once it has been opened', async ({
   await page.reload()
   await expect(page.locator('#splash:not(.leaving)')).toHaveCount(0)
   await expect(canvas(page)).toBeVisible()
+  // The copy kept has its headers: the flow still solves on several cores.
+  expect(await page.evaluate(() => crossOriginIsolated)).toBe(true)
   await context.setOffline(false)
 })

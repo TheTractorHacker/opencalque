@@ -4,6 +4,10 @@
 /*
   Content-Security-Policy: frame-ancestors 'none'
   X-Frame-Options: DENY
+  # Lets the page share memory between threads: the flow simulation then solves on several cores.
+  # Whatever it loads from elsewhere must be asked for with CORS, as the AI calls are.
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
 
 # Vite names these files after their contents, so they never change.
 /assets/*

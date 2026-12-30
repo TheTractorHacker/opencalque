@@ -2746,6 +2746,7 @@ export const ja: Record<string, string> = {
   'Starting the solver…': 'ソルバーを起動中…',
   'Press Run to see the air move.': '「実行」を押すと空気の動きが見られます。',
   'The setup was changed. Run again to see its effect.': '設定が変わりました。もう一度実行すると反映されます。',
+  'Cores used: {n}': '使用コア数: {n}',
   'Settled after {s} s of air.': '{s} 秒後に安定しました。',
   'Stopped at {s} s of air, before it settled.': '安定する前に {s} 秒で停止しました。',
   'OpenFOAM': 'OpenFOAM',

@@ -2746,6 +2746,7 @@ export const tr: Record<string, string> = {
   'Starting the solver…': 'Çözücü başlatılıyor…',
   'Press Run to see the air move.': 'Havanın hareketini görmek için Çalıştır’a basın.',
   'The setup was changed. Run again to see its effect.': 'Kurulum değişti. Etkisini görmek için yeniden çalıştırın.',
+  'Cores used: {n}': 'Kullanılan çekirdek: {n}',
   'Settled after {s} s of air.': '{s} sn sonra dengelendi.',
   'Stopped at {s} s of air, before it settled.': '{s} sn’de durduruldu, henüz dengelenmemişti.',
   'OpenFOAM': 'OpenFOAM',

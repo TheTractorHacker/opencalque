@@ -746,6 +746,8 @@ export async function createHomeosServer(options: ServerOptions): Promise<Homeos
     // Not no-referrer: browsers then send "Origin: null" with a form, which the Origin check refuses.
     res.setHeader('Referrer-Policy', 'same-origin')
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+    // With the header above, the page may share memory between threads (the flow simulation's).
+    res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp')
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
     res.setHeader('Content-Security-Policy', PAGE_CSP)

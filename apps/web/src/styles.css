@@ -12120,7 +12120,8 @@ button.turn-status:hover {
   padding: 6px 12px;
 }
 
-.flow-status {
+.flow-status,
+.flow-cores {
   color: var(--muted);
 }
 

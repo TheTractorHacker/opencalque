@@ -2746,6 +2746,7 @@ export const de: Record<string, string> = {
   'Starting the solver…': 'Löser wird gestartet…',
   'Press Run to see the air move.': 'Auf Starten drücken, um die Luft in Bewegung zu sehen.',
   'The setup was changed. Run again to see its effect.': 'Die Einstellungen wurden geändert. Erneut starten, um die Wirkung zu sehen.',
+  'Cores used: {n}': 'Genutzte Kerne: {n}',
   'Settled after {s} s of air.': 'Nach {s} s eingeschwungen.',
   'Stopped at {s} s of air, before it settled.': 'Bei {s} s angehalten, noch nicht eingeschwungen.',
   'OpenFOAM': 'OpenFOAM',
